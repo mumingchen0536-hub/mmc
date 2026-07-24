@@ -1,0 +1,80 @@
+# MOVE SYNC 跟练动作挑战
+
+这是一个面向线下互动活动的浏览器跟练挑战。用户在摄像头前跟随
+`dance.mp4` 完成动作，MediaPipe Pose 在本地浏览器中识别人体姿态，
+按示范视频的同一时间点实时比较动作，并在结束后计算总分、完成度、
+分阶段表现和活动积分。
+
+## 功能结构
+
+- `scripts/extract_pose.py`：离线分析示范视频，提取 33 个关键点、归一化坐标、
+  关节角度、置信度和时间戳；短暂丢帧会线性插值，长时间识别失败会丢弃。
+- `lib/pose/runtime.ts`：初始化浏览器端 MediaPipe Pose Landmarker，优先 GPU，
+  不可用时降级到 CPU，并允许检测最多两人。
+- `lib/pose/geometry.ts`：身材/距离归一化、关节角度、镜像匹配和时间插值。
+- `lib/pose/scoring.ts`：综合关节角度、相对位置、身体朝向，输出手臂、腿部、
+  躯干和总分，并生成实时动作提示。
+- `lib/pose/settlement.ts`：完成度、三阶段表现、评级和积分结算。
+- `components/challenge/ChallengeApp.tsx`：摄像头、骨骼绘制、倒计时、暂停、
+  重试、异常处理和结算界面。
+
+摄像头视频只在用户设备内参与推理，不会上传或保存。
+
+## 本地运行
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开终端显示的本地地址。摄像头能力要求 `localhost` 或 HTTPS。
+
+## 替换示范视频
+
+1. 用新文件替换项目根目录的 `dance.mp4`。
+2. 同步覆盖 `public/dance.mp4`。
+3. 安装一次离线分析依赖：
+
+   ```bash
+   python -m pip install -r scripts/requirements-pose.txt
+   ```
+
+4. 重新生成标准动作数据：
+
+   ```bash
+   python scripts/extract_pose.py dance.mp4 \
+     --output public/data/dance.pose.json \
+     --interval-ms 100
+   ```
+
+5. 重新运行 `npm run build` 和 `npm test`。
+
+可用参数：
+
+- `--interval-ms`：采样间隔，默认 100ms（10 次/秒）；动作越快可适当降低。
+- `--min-visibility`：关键点最低平均置信度，默认 0.42。
+- `--max-interpolation-gap-ms`：允许插值的最大丢帧区间，默认 600ms。
+
+生成文件的 `summary` 会记录检测帧、插值帧、丢弃帧和覆盖率，可用于判断新视频
+是否适合评分。建议示范视频固定机位、全身入镜、背景简洁且始终只有一人。
+
+## 调整评分与积分
+
+所有常用规则集中在 `lib/pose/config.ts`：
+
+- `weights`：手臂、腿部、躯干权重。
+- `components`：关节角度、相对位置、朝向在每个部位分数中的占比。
+- `thresholds`：角度、归一化距离和朝向误差阈值。
+- `feedback`：实时评价档位。
+- `points.tiers`：最终分数对应的积分和评级。
+
+当前评分会先以髋部中心和躯干长度归一化，降低身高、身材比例和离镜头距离的影响；
+同时比较直接动作与左右镜像动作，适合用户把示范当作镜子跟随。
+
+## 已知限制
+
+- 单目摄像头的深度信息是估计值，正对镜头的前后动作区分弱于侧向动作。
+- 浏览器性能会影响识别帧率；低性能设备会自动使用较少的有效采样，但视频时间同步
+  和最终完成度仍按实际有效样本计算。
+- 多人判断基于 MediaPipe 返回的人体数量；严重遮挡时可能只识别到一人。
+- 积分当前只在结算页展示，没有连接会员账户或活动后端。

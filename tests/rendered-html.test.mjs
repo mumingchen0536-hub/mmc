@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { access, readFile, stat } from "node:fs/promises";
+import test from "node:test";
+
+async function render() {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
+  const { default: worker } = await import(workerUrl.href);
+  return worker.fetch(
+    new Request("http://localhost/", {
+      headers: { accept: "text/html" },
+    }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+}
+
+test("server-renders the motion challenge shell", async () => {
+  const response = await render();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+
+  const html = await response.text();
+  assert.match(html, /<title>MOVE SYNC｜跟练动作挑战<\/title>/i);
+  assert.match(html, /MOVE/);
+  assert.match(html, /SYNC/);
+  assert.match(html, /开始挑战/);
+  assert.match(html, /示范动作/);
+  assert.match(html, /你的画面/);
+  assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
+});
+
+test("ships valid reusable reference pose data", async () => {
+  const raw = await readFile(
+    new URL("../public/data/dance.pose.json", import.meta.url),
+    "utf8",
+  );
+  const data = JSON.parse(raw);
+  assert.equal(data.version, 1);
+  assert.equal(data.source, "dance.mp4");
+  assert.ok(data.durationMs > 15_000);
+  assert.ok(data.frames.length > 100);
+  assert.ok(data.summary.coverage > 0.9);
+  assert.equal(data.frames[0].l.length, 33);
+  assert.equal(data.frames[0].n.length, 33);
+  assert.ok("leftShoulder" in data.frames[0].a);
+  assert.ok(
+    data.frames.every(
+      (frame, index) => index === 0 || frame.t > data.frames[index - 1].t,
+    ),
+  );
+});
+
+test("includes local video, MediaPipe runtime and regeneration tooling", async () => {
+  const [video, model] = await Promise.all([
+    stat(new URL("../public/dance.mp4", import.meta.url)),
+    stat(
+      new URL(
+        "../public/mediapipe/pose_landmarker_lite.task",
+        import.meta.url,
+      ),
+    ),
+  ]);
+  assert.ok(video.size > 1_000_000);
+  assert.ok(model.size > 1_000_000);
+  await Promise.all([
+    access(new URL("../scripts/extract_pose.py", import.meta.url)),
+    access(new URL("../lib/pose/scoring.ts", import.meta.url)),
+    access(new URL("../lib/pose/settlement.ts", import.meta.url)),
+    access(new URL("../lib/pose/config.ts", import.meta.url)),
+  ]);
+});

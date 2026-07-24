@@ -1,0 +1,545 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { demoVideoUrl, scoringConfig, standardDataUrl } from "@/lib/pose/config";
+import { drawCameraPose } from "@/lib/pose/draw";
+import { averageVisibility, interpolateReferenceFrame } from "@/lib/pose/geometry";
+import { getPoseLandmarker, toLandmarkTuples } from "@/lib/pose/runtime";
+import { buildFeedback, scorePose } from "@/lib/pose/scoring";
+import { settleChallenge } from "@/lib/pose/settlement";
+import type {
+  ChallengeResult, PoseScore, ScoreSample, StandardPoseData,
+} from "@/lib/pose/types";
+
+type ChallengePhase =
+  | "ready" | "preparing" | "countdown" | "running"
+  | "paused" | "results" | "error";
+
+type GlyphProps = {
+  size?: number;
+  className?: string;
+  fill?: string;
+  strokeWidth?: number;
+  "aria-hidden"?: boolean;
+};
+const Glyph = ({ symbol, size = 18, className = "" }: GlyphProps & { symbol: string }) => (
+  <span className={`glyph ${className}`} style={{ fontSize: size }} aria-hidden="true">
+    {symbol}
+  </span>
+);
+const makeGlyph = (symbol: string) =>
+  function IconGlyph(props: GlyphProps) {
+    return <Glyph {...props} symbol={symbol} />;
+  };
+const Award = makeGlyph("★");
+const Camera = makeGlyph("◎");
+const Check = makeGlyph("✓");
+const ChevronRight = makeGlyph("›");
+const CircleAlert = makeGlyph("!");
+const Gauge = makeGlyph("◒");
+const LoaderCircle = makeGlyph("◌");
+const Pause = makeGlyph("Ⅱ");
+const Play = makeGlyph("▶");
+const RefreshCw = makeGlyph("↻");
+const RotateCcw = makeGlyph("↺");
+const ShieldCheck = makeGlyph("◇");
+const Sparkles = makeGlyph("✦");
+const Square = makeGlyph("■");
+const Trophy = makeGlyph("♛");
+const Users = makeGlyph("♟");
+const Video = makeGlyph("▣");
+const Zap = makeGlyph("ϟ");
+
+const EMPTY_SCORE: PoseScore = {
+  total: 0, arms: 0, legs: 0, torso: 0, confidence: 0, mirroredMatch: false,
+};
+const delay = (ms: number) =>
+  new Promise((resolve) => window.setTimeout(resolve, ms));
+const formatTime = (seconds: number) =>
+  `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
+    Math.floor(seconds % 60),
+  ).padStart(2, "0")}`;
+const bestPartLabel: Record<ChallengeResult["bestPart"], string> = {
+  arms: "上肢动作", legs: "腿部节奏", torso: "躯干控制",
+};
+
+export default function ChallengeApp() {
+  const demoVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraCanvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const landmarkerRef = useRef<Awaited<ReturnType<typeof getPoseLandmarker>> | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const phaseRef = useRef<ChallengePhase>("ready");
+  const runTokenRef = useRef(0);
+  const standardDataRef = useRef<StandardPoseData | null>(null);
+  const samplesRef = useRef<ScoreSample[]>([]);
+  const lastSampleAtRef = useRef(-Infinity);
+  const lastDetectedAtRef = useRef(0);
+  const lastCameraTimeRef = useRef(-1);
+  const loopRef = useRef<() => void>(() => undefined);
+
+  const [phase, setPhaseState] = useState<ChallengePhase>("ready");
+  const [standardData, setStandardData] = useState<StandardPoseData | null>(null);
+  const [modelMessage, setModelMessage] = useState("正在载入标准动作");
+  const [countdown, setCountdown] = useState(3);
+  const [score, setScore] = useState<PoseScore>(EMPTY_SCORE);
+  const [feedback, setFeedback] = useState("准备好后，跟着示范一起动起来");
+  const [peopleState, setPeopleState] = useState("等待摄像头");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [result, setResult] = useState<ChallengeResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [videoReady, setVideoReady] = useState(false);
+
+  const transition = useCallback((next: ChallengePhase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(standardDataUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error("标准动作数据加载失败");
+        return response.json() as Promise<StandardPoseData>;
+      })
+      .then((data) => {
+        if (!active || !data.frames?.length) throw new Error("标准动作数据为空");
+        standardDataRef.current = data;
+        setStandardData(data);
+        setModelMessage(`标准动作已就绪 · ${data.frames.length} 个采样点`);
+      })
+      .catch((error: Error) => {
+        if (!active) return;
+        setModelMessage("标准动作不可用");
+        setErrorMessage(`${error.message}。请重新生成 public/data/dance.pose.json。`);
+        transition("error");
+      });
+    return () => {
+      active = false;
+      runTokenRef.current += 1;
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, [transition]);
+
+  const durationSeconds = useMemo(
+    () => (standardData?.durationMs ?? 0) / 1000,
+    [standardData],
+  );
+  const progress = durationSeconds
+    ? Math.min(100, (currentTime / durationSeconds) * 100)
+    : 0;
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null;
+  }, []);
+
+  const finishChallenge = useCallback(() => {
+    if (["results", "ready", "error"].includes(phaseRef.current)) return;
+    transition("results");
+    runTokenRef.current += 1;
+    if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+    demoVideoRef.current?.pause();
+    stopCamera();
+    const settled = settleChallenge(
+      samplesRef.current,
+      standardDataRef.current?.durationMs ?? 1,
+    );
+    setResult(settled);
+    setPeopleState("挑战已完成");
+  }, [stopCamera, transition]);
+
+  const processCameraFrame = useCallback(() => {
+    const camera = cameraVideoRef.current;
+    const canvas = cameraCanvasRef.current;
+    const demo = demoVideoRef.current;
+    const landmarker = landmarkerRef.current;
+    const referenceData = standardDataRef.current;
+    if (!camera || !canvas || !demo || !landmarker || !referenceData ||
+        phaseRef.current !== "running") return;
+
+    const now = performance.now();
+    if (camera.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        camera.currentTime !== lastCameraTimeRef.current) {
+      lastCameraTimeRef.current = camera.currentTime;
+      try {
+        const detection = landmarker.detectForVideo(camera, now);
+        const people = detection.landmarks.length;
+        if (people > 1) {
+          drawCameraPose(canvas, camera, toLandmarkTuples(detection.landmarks[0]), "#ffb82e");
+          setPeopleState("检测到多人");
+          setFeedback("请保持镜头前仅一人");
+        } else if (people === 1) {
+          const landmarks = toLandmarkTuples(detection.landmarks[0]);
+          const visibility = averageVisibility(landmarks);
+          lastDetectedAtRef.current = now;
+          drawCameraPose(
+            canvas, camera, landmarks,
+            visibility >= scoringConfig.minimumVisibility ? "#c7ff2f" : "#ffb82e",
+          );
+          if (visibility < scoringConfig.minimumVisibility) {
+            setPeopleState("关键点置信度偏低");
+            setFeedback("请后退一步，保持全身入镜");
+          } else {
+            setPeopleState("全身识别稳定");
+            const timestampMs = demo.currentTime * 1000;
+            const reference = interpolateReferenceFrame(
+              referenceData.frames, timestampMs, scoringConfig.maximumReferenceGapMs,
+            );
+            if (reference) {
+              const instantScore = scorePose(landmarks, reference);
+              setScore((previous) => ({
+                ...instantScore,
+                total: previous.total === 0
+                  ? instantScore.total
+                  : previous.total * 0.68 + instantScore.total * 0.32,
+              }));
+              setFeedback(buildFeedback(instantScore));
+              setCombo((previous) => instantScore.total >= 84 ? previous + 1 : 0);
+              if (timestampMs - lastSampleAtRef.current >= scoringConfig.sampleIntervalMs) {
+                samplesRef.current.push({ ...instantScore, timestampMs });
+                lastSampleAtRef.current = timestampMs;
+              }
+            }
+          }
+        } else {
+          drawCameraPose(canvas, camera);
+          if (!lastDetectedAtRef.current ||
+              now - lastDetectedAtRef.current > scoringConfig.lostPoseAfterMs) {
+            setPeopleState("未检测到人体");
+            setFeedback("请站到画面中央，确保全身入镜");
+          }
+        }
+      } catch {
+        drawCameraPose(canvas, camera);
+        setPeopleState("识别正在恢复");
+      }
+    }
+    setCurrentTime(demo.currentTime);
+  }, []);
+
+  const startLoop = useCallback(() => {
+    loopRef.current = () => {
+      if (phaseRef.current !== "running") return;
+      processCameraFrame();
+      animationFrameRef.current = requestAnimationFrame(loopRef.current);
+    };
+    animationFrameRef.current = requestAnimationFrame(loopRef.current);
+  }, [processCameraFrame]);
+
+  const startChallenge = useCallback(async () => {
+    const referenceData = standardDataRef.current;
+    const demo = demoVideoRef.current;
+    const camera = cameraVideoRef.current;
+    if (!referenceData || !demo || !camera || !videoReady) {
+      setErrorMessage("示范视频或标准动作仍在加载，请稍后再试。");
+      transition("error");
+      return;
+    }
+    const token = ++runTokenRef.current;
+    transition("preparing");
+    setErrorMessage("");
+    setPeopleState("正在连接摄像头");
+    setFeedback("正在启动姿态识别");
+    setScore(EMPTY_SCORE);
+    setCombo(0);
+    setCurrentTime(0);
+    setResult(null);
+    samplesRef.current = [];
+    lastSampleAtRef.current = -Infinity;
+    lastDetectedAtRef.current = 0;
+    lastCameraTimeRef.current = -1;
+
+    try {
+      const [stream, landmarker] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        }),
+        getPoseLandmarker(),
+      ]);
+      if (token !== runTokenRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
+      landmarkerRef.current = landmarker;
+      camera.srcObject = stream;
+      await camera.play();
+      if (cameraCanvasRef.current) drawCameraPose(cameraCanvasRef.current, camera);
+      setPeopleState("摄像头已连接");
+      transition("countdown");
+      for (let count = 3; count >= 1; count -= 1) {
+        if (token !== runTokenRef.current) return;
+        setCountdown(count);
+        await delay(800);
+      }
+      if (token !== runTokenRef.current) return;
+      setCountdown(0);
+      demo.currentTime = 0;
+      transition("running");
+      setFeedback("跟上节拍，开始！");
+      await demo.play();
+      startLoop();
+    } catch (error) {
+      stopCamera();
+      const cameraDenied = error instanceof DOMException &&
+        (error.name === "NotAllowedError" || error.name === "PermissionDeniedError");
+      setErrorMessage(cameraDenied
+        ? "摄像头权限被拒绝。请在浏览器地址栏允许摄像头后重试。"
+        : "摄像头或姿态模型启动失败。请确认设备可用并刷新页面重试。");
+      setPeopleState("启动失败");
+      transition("error");
+    }
+  }, [startLoop, stopCamera, transition, videoReady]);
+
+  const togglePause = useCallback(async () => {
+    const demo = demoVideoRef.current;
+    if (!demo) return;
+    if (phaseRef.current === "running") {
+      transition("paused");
+      demo.pause();
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+      setFeedback("挑战已暂停");
+    } else if (phaseRef.current === "paused") {
+      transition("running");
+      await demo.play();
+      setFeedback("继续，跟上节拍！");
+      startLoop();
+    }
+  }, [startLoop, transition]);
+
+  const resetChallenge = useCallback(() => {
+    runTokenRef.current += 1;
+    if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+    stopCamera();
+    const demo = demoVideoRef.current;
+    if (demo) {
+      demo.pause();
+      demo.currentTime = 0;
+    }
+    setScore(EMPTY_SCORE);
+    setCombo(0);
+    setCurrentTime(0);
+    setFeedback("准备好后，跟着示范一起动起来");
+    setPeopleState("等待摄像头");
+    setErrorMessage("");
+    setResult(null);
+    transition("ready");
+  }, [stopCamera, transition]);
+
+  const scoreTone = score.total >= 88 ? "great" : score.total >= 68 ? "good" : "warm";
+  const isBusy = phase === "preparing" || phase === "countdown";
+
+  return (
+    <main className="challenge-shell">
+      <div className="ambient ambient-one" />
+      <div className="ambient ambient-two" />
+
+      <header className="topbar">
+        <div className="brand-lockup">
+          <div className="brand-mark"><Zap size={21} strokeWidth={2.8} aria-hidden /></div>
+          <div>
+            <div className="brand-name">MOVE<span>SYNC</span></div>
+            <div className="brand-caption">跟练动作挑战</div>
+          </div>
+        </div>
+        <div className="header-status">
+          <span className={`model-dot ${standardData ? "is-ready" : ""}`} />
+          {modelMessage}
+        </div>
+        <div className="event-pill"><Sparkles size={16} aria-hidden />16 秒动感挑战</div>
+      </header>
+
+      <section className="hero-row">
+        <div>
+          <div className="eyebrow"><span>LIVE</span>AI 姿态实时评分</div>
+          <h1>照着跳，<em>分数见真章</em></h1>
+          <p>完整跟随示范动作，解锁你的节拍表现与活动积分。</p>
+        </div>
+        <div className={`score-orb ${scoreTone}`}>
+          <div className="score-orb-label">实时得分</div>
+          <strong>{Math.round(score.total)}</strong>
+          <div className="score-orb-combo">{combo >= 3 ? `COMBO × ${combo}` : "满分 100"}</div>
+        </div>
+      </section>
+
+      <section className="challenge-stage" aria-label="动作挑战区域">
+        <div className="video-grid">
+          <article className="video-card demo-card">
+            <div className="video-label">
+              <span className="label-icon"><Video size={17} /></span>
+              <div><strong>示范动作</strong><small>跟随视频保持节奏</small></div>
+              <span className="live-chip">STANDARD</span>
+            </div>
+            <div className="video-surface">
+              <video
+                ref={demoVideoRef} src={demoVideoUrl} muted playsInline preload="auto"
+                onCanPlay={() => setVideoReady(true)}
+                onEnded={finishChallenge}
+                onError={() => {
+                  setVideoReady(false);
+                  setErrorMessage("示范视频加载失败，请确认 public/dance.mp4 可访问。");
+                  transition("error");
+                }}
+              />
+              {phase === "ready" && (
+                <div className="video-ready-badge"><Play size={16} fill="currentColor" />示范预览</div>
+              )}
+              <div className="surface-vignette" />
+            </div>
+          </article>
+
+          <article className="video-card camera-card">
+            <div className="video-label">
+              <span className="label-icon lime"><Camera size={17} /></span>
+              <div><strong>你的画面</strong><small>{peopleState}</small></div>
+              <span className={`tracking-chip ${phase === "running" ? "is-tracking" : ""}`}>
+                <span />{phase === "running" ? "TRACKING" : "STANDBY"}
+              </span>
+            </div>
+            <div className="video-surface camera-surface">
+              <video ref={cameraVideoRef} muted playsInline />
+              <canvas ref={cameraCanvasRef} />
+              {(phase === "ready" || phase === "preparing") && (
+                <div className="camera-placeholder">
+                  <div className="body-guide"><span className="guide-head" /><span className="guide-body" /></div>
+                  <strong>{phase === "preparing" ? "正在连接…" : "站到画面中央"}</strong>
+                  <small>保持全身入镜</small>
+                </div>
+              )}
+              {phase === "countdown" && (
+                <div className="countdown-overlay"><span>准备</span><strong key={countdown}>{countdown}</strong></div>
+              )}
+              {phase === "paused" && (
+                <div className="pause-overlay"><Pause size={34} /><strong>挑战已暂停</strong></div>
+              )}
+              <div className="corner corner-tl" /><div className="corner corner-tr" />
+              <div className="corner corner-bl" /><div className="corner corner-br" />
+            </div>
+          </article>
+        </div>
+
+        <aside className="score-panel">
+          <div className="feedback-card">
+            <div className="feedback-icon">
+              {phase === "running" ? <Zap size={22} fill="currentColor" /> : <Gauge size={22} />}
+            </div>
+            <div><span>动作提示</span><strong>{feedback}</strong></div>
+          </div>
+          <div className="part-scores">
+            <PartScore label="手臂" value={score.arms} color="purple" />
+            <PartScore label="腿部" value={score.legs} color="lime" />
+            <PartScore label="躯干" value={score.torso} color="orange" />
+          </div>
+          <div className="challenge-progress">
+            <div className="progress-meta">
+              <span>挑战进度</span>
+              <strong>{formatTime(currentTime)} / {formatTime(durationSeconds)}</strong>
+            </div>
+            <div className="progress-track" role="progressbar" aria-valuemin={0}
+              aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+              <span style={{ width: `${progress}%` }} />
+            </div>
+            <div className="stage-dots">
+              <span className={progress > 3 ? "active" : ""}>起势</span>
+              <span className={progress >= 33 ? "active" : ""}>爆发</span>
+              <span className={progress >= 66 ? "active" : ""}>定格</span>
+            </div>
+          </div>
+          <div className="control-row">
+            {phase === "ready" || phase === "error" ? (
+              <button className="primary-action" type="button" onClick={startChallenge}
+                disabled={!standardData || !videoReady}>
+                <Play size={20} fill="currentColor" />开始挑战<ChevronRight size={19} />
+              </button>
+            ) : isBusy ? (
+              <button className="primary-action is-loading" disabled>
+                <LoaderCircle size={20} className="spin" />
+                {phase === "countdown" ? "马上开始" : "正在准备"}
+              </button>
+            ) : phase === "results" ? (
+              <button className="primary-action" type="button" onClick={resetChallenge}>
+                <RotateCcw size={19} />再来一次
+              </button>
+            ) : (
+              <>
+                <button className="secondary-action" type="button" onClick={togglePause}>
+                  {phase === "paused" ? <Play size={19} fill="currentColor" /> : <Pause size={19} />}
+                  {phase === "paused" ? "继续" : "暂停"}
+                </button>
+                <button className="end-action" type="button" onClick={finishChallenge}>
+                  <Square size={16} fill="currentColor" />结束
+                </button>
+              </>
+            )}
+          </div>
+          {errorMessage && (
+            <div className="inline-alert" role="alert">
+              <CircleAlert size={17} /><span>{errorMessage}</span>
+            </div>
+          )}
+        </aside>
+      </section>
+
+      <section className="readiness-strip" aria-label="挑战前准备">
+        <div className="strip-title">
+          <ShieldCheck size={20} /><span><strong>开始前确认</strong>三步获得更准确评分</span>
+        </div>
+        <ReadinessItem icon={<Users size={17} />} text="镜头前仅一人" />
+        <ReadinessItem icon={<Camera size={17} />} text="全身保持入镜" />
+        <ReadinessItem icon={<Sparkles size={17} />} text="光线明亮均匀" />
+        <ReadinessItem icon={<Zap size={17} />} text="跟随视频节拍" />
+      </section>
+
+      {phase === "results" && result && (
+        <div className="result-backdrop" role="dialog" aria-modal="true">
+          <section className="result-card">
+            <button className="result-close" type="button" onClick={resetChallenge}
+              aria-label="关闭结算">×</button>
+            <div className="result-kicker"><Trophy size={18} />CHALLENGE COMPLETE</div>
+            <h2>挑战完成！</h2>
+            <p>{result.rating}</p>
+            <div className="result-score-ring"><strong>{result.finalScore}</strong><span>最终得分</span></div>
+            <div className="result-highlights">
+              <div><Check size={19} /><span>动作完成度</span><strong>{result.completion}%</strong></div>
+              <div className="points-highlight"><Award size={19} /><span>获得积分</span><strong>+{result.points}</strong></div>
+              <div><Zap size={19} /><span>最佳表现</span><strong>{bestPartLabel[result.bestPart]}</strong></div>
+            </div>
+            <div className="stage-results">
+              {result.stages.map((stage, index) => (
+                <div key={stage.label}>
+                  <span>0{index + 1}</span>
+                  <div><strong>{stage.label}</strong><small>完成度 {stage.completion}%</small></div>
+                  <b>{stage.score}</b>
+                </div>
+              ))}
+            </div>
+            <button className="primary-action result-retry" type="button" onClick={resetChallenge}>
+              <RefreshCw size={19} />再挑战一次
+            </button>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function PartScore({ label, value, color }: {
+  label: string; value: number; color: "purple" | "lime" | "orange";
+}) {
+  return (
+    <div className="part-score">
+      <div><span>{label}</span><strong>{Math.round(value)}</strong></div>
+      <div className={`mini-track ${color}`}><span style={{ width: `${Math.min(100, value)}%` }} /></div>
+    </div>
+  );
+}
+
+function ReadinessItem({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return <div className="readiness-item"><span>{icon}</span>{text}</div>;
+}

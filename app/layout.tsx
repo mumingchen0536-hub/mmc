@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import "./globals.css";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  const protocol =
+    requestHeaders.get("x-forwarded-proto") ??
+    (host?.startsWith("localhost") ? "http" : "https");
+  const origin = `${protocol}://${host ?? "localhost:3000"}`;
+  const title = "MOVE SYNC｜跟练动作挑战";
+  const description =
+    "跟随示范视频完成动作，通过 MediaPipe Pose 实时识别、评分并赢取活动积分。";
+  const previewImage = `${origin}/og.png`;
+
+  return {
+    metadataBase: new URL(origin),
+    title,
+    description,
+    icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      locale: "zh_CN",
+      images: [{ url: previewImage, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [previewImage],
+    },
+  };
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="zh-CN">
+      <body>{children}</body>
+    </html>
+  );
+}
