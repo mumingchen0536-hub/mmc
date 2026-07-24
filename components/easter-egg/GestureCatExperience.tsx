@@ -1,31 +1,23 @@
 "use client";
 
 import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
-import Image from "next/image";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import type { CatMotionState } from "./CatReliefScene";
 import { getHandLandmarker } from "@/lib/hands/runtime";
 
-type ControlSource = "gesture" | "pointer";
+const CatReliefScene = lazy(() => import("./CatReliefScene"));
 
-type MotionState = {
-  rotateX: number;
-  rotateY: number;
-  scale: number;
-  x: number;
-  y: number;
-  z: number;
-  blur: number;
-  lightX: number;
-  lightY: number;
-};
+type ControlSource = "gesture" | "pointer";
+type MotionState = CatMotionState;
 
 const INITIAL_MOTION: MotionState = {
   rotateX: 0,
@@ -50,8 +42,6 @@ const PALM_POINTS = [0, 5, 9, 13, 17] as const;
 
 const clamp = (value: number, minimum: number, maximum: number) =>
   Math.min(maximum, Math.max(minimum, value));
-const lerp = (from: number, to: number, amount: number) =>
-  from + (to - from) * amount;
 const pointDistance = (
   first: Pick<NormalizedLandmark, "x" | "y">,
   second: Pick<NormalizedLandmark, "x" | "y">,
@@ -83,8 +73,8 @@ function motionFromHands(hands: NormalizedLandmark[][]): MotionState {
   );
   const depth = clamp((handSize - 0.2) / 0.34, 0, 1);
   const scale = hands.length >= 2
-    ? clamp(0.76 + ((pointDistance(centers[0], centers[1]) - 0.14) / 0.48) * 0.82, 0.72, 1.58)
-    : clamp(0.82 + ((pointDistance(hands[0][4], hands[0][8]) - 0.025) / 0.19) * 0.52, 0.78, 1.38);
+    ? clamp(0.78 + ((pointDistance(centers[0], centers[1]) - 0.14) / 0.48) * 0.62, 0.74, 1.4)
+    : clamp(0.88 + ((pointDistance(hands[0][4], hands[0][8]) - 0.025) / 0.19) * 0.34, 0.82, 1.24);
 
   return {
     rotateX: clamp((center.y - 0.5) * -54, -27, 27),
@@ -150,7 +140,6 @@ function clearCanvas(canvas: HTMLCanvasElement | null) {
 
 export default function GestureCatExperience({ onClose }: { onClose: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -161,7 +150,6 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
   const lastVideoTimeRef = useRef(-1);
   const lastDetectionAtRef = useRef(0);
   const targetMotionRef = useRef<MotionState>({ ...INITIAL_MOTION });
-  const currentMotionRef = useRef<MotionState>({ ...INITIAL_MOTION });
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pointerScaleRef = useRef(1);
   const previousPinchDistanceRef = useRef<number | null>(null);
@@ -171,6 +159,7 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
   const [handsCount, setHandsCount] = useState(0);
   const [cameraError, setCameraError] = useState("");
   const [cameraReady, setCameraReady] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
 
   const stopCamera = useCallback(() => {
     gestureActiveRef.current = false;
@@ -254,6 +243,10 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
     onClose();
   }, [onClose, stopCamera]);
 
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
   useEffect(() => {
     const startupFrame = requestAnimationFrame(() => {
       void startGestureControl();
@@ -312,23 +305,6 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
         }
       }
 
-      const card = cardRef.current;
-      if (card) {
-        const current = currentMotionRef.current;
-        const target = targetMotionRef.current;
-        (Object.keys(current) as Array<keyof MotionState>).forEach((key) => {
-          current[key] = lerp(current[key], target[key], key === "blur" ? 0.09 : 0.12);
-        });
-        card.style.setProperty("--cat-rx", `${current.rotateX.toFixed(2)}deg`);
-        card.style.setProperty("--cat-ry", `${current.rotateY.toFixed(2)}deg`);
-        card.style.setProperty("--cat-scale", current.scale.toFixed(3));
-        card.style.setProperty("--cat-x", `${current.x.toFixed(2)}px`);
-        card.style.setProperty("--cat-y", `${current.y.toFixed(2)}px`);
-        card.style.setProperty("--cat-z", `${current.z.toFixed(2)}px`);
-        card.style.setProperty("--cat-blur", `${current.blur.toFixed(2)}px`);
-        card.style.setProperty("--cat-light-x", `${current.lightX.toFixed(1)}%`);
-        card.style.setProperty("--cat-light-y", `${current.lightY.toFixed(1)}%`);
-      }
       animationFrameRef.current = requestAnimationFrame(frame);
     };
     animationFrameRef.current = requestAnimationFrame(frame);
@@ -436,33 +412,14 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
       >
         <div className="gesture-cat-orbit orbit-one" aria-hidden="true" />
         <div className="gesture-cat-orbit orbit-two" aria-hidden="true" />
-        <div ref={cardRef} className="gesture-cat-card">
-          {Array.from({ length: 7 }, (_, index) => (
-            <span
-              key={index}
-              className="gesture-cat-depth"
-              style={{ "--depth-index": index + 1 } as CSSProperties}
-            />
-          ))}
-          <div className="gesture-cat-face">
-            <Image
-              src="/cat.jpg"
-              alt="可通过手势操控的猫咪 3D 卡片"
-              fill
-              sizes="(max-width: 720px) 88vw, 49vw"
-              priority
-              unoptimized
-              draggable={false}
-            />
-            <span className="gesture-cat-reflection" aria-hidden="true" />
-            <span className="gesture-cat-scan" aria-hidden="true" />
-            <div className="gesture-cat-face-meta" aria-hidden="true">
-              <span>OBJECT / CAT-01</span>
-              <b>LIVE DEPTH</b>
-            </div>
+        <Suspense fallback={null}>
+          <CatReliefScene motionRef={targetMotionRef} onReady={handleSceneReady} />
+        </Suspense>
+        {!sceneReady && (
+          <div className="gesture-cat-scene-loading">
+            <span />正在构建立体角色
           </div>
-        </div>
-        <div className="gesture-cat-shadow" aria-hidden="true" />
+        )}
       </div>
 
       <aside className="gesture-cat-guide">
@@ -471,8 +428,8 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
         <div className="gesture-cat-guide-list">
           <div><b>01</b><span>左右移动</span><strong>Y 轴旋转</strong></div>
           <div><b>02</b><span>上下移动</span><strong>X 轴旋转</strong></div>
-          <div><b>03</b><span>双手拉伸</span><strong>缩放卡片</strong></div>
-          <div><b>04</b><span>靠近镜头</span><strong>景深推进</strong></div>
+          <div><b>03</b><span>双手拉伸</span><strong>缩放角色</strong></div>
+          <div><b>04</b><span>靠近镜头</span><strong>空间推进</strong></div>
         </div>
       </aside>
 

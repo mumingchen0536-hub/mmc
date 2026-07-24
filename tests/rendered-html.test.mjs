@@ -70,7 +70,7 @@ test("ships valid reusable reference pose data", async () => {
 });
 
 test("includes local video, MediaPipe runtime and regeneration tooling", async () => {
-  const [video, poseModel, handModel, catImage] = await Promise.all([
+  const [video, poseModel, handModel, catCutout] = await Promise.all([
     stat(new URL("../public/dance.mp4", import.meta.url)),
     stat(
       new URL(
@@ -79,12 +79,12 @@ test("includes local video, MediaPipe runtime and regeneration tooling", async (
       ),
     ),
     stat(new URL("../public/mediapipe/hand_landmarker.task", import.meta.url)),
-    stat(new URL("../public/cat.jpg", import.meta.url)),
+    stat(new URL("../public/cat-cutout.png", import.meta.url)),
   ]);
   assert.ok(video.size > 1_000_000);
   assert.ok(poseModel.size > 1_000_000);
   assert.ok(handModel.size > 1_000_000);
-  assert.ok(catImage.size > 100_000);
+  assert.ok(catCutout.size > 100_000);
   await Promise.all([
     access(new URL("../scripts/extract_pose.py", import.meta.url)),
     access(new URL("../lib/pose/scoring.ts", import.meta.url)),
@@ -97,5 +97,31 @@ test("includes local video, MediaPipe runtime and regeneration tooling", async (
         import.meta.url,
       ),
     ),
+    access(
+      new URL("../components/easter-egg/CatReliefScene.tsx", import.meta.url),
+    ),
   ]);
+});
+
+test("renders the cat easter egg as a transparent WebGL relief", async () => {
+  const [sceneSource, experienceSource] = await Promise.all([
+    readFile(
+      new URL("../components/easter-egg/CatReliefScene.tsx", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL(
+        "../components/easter-egg/GestureCatExperience.tsx",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ]);
+
+  assert.match(sceneSource, /THREE\.WebGLRenderer/);
+  assert.match(sceneSource, /\/cat-cutout\.png/);
+  assert.match(sceneSource, /for \(let layer = 1; layer <= 11/);
+  assert.match(sceneSource, /ShaderMaterial/);
+  assert.match(experienceSource, /<CatReliefScene/);
+  assert.doesNotMatch(experienceSource, /\/cat\.jpg/);
 });

@@ -18,7 +18,9 @@
 - `components/challenge/ChallengeApp.tsx`：摄像头、骨骼绘制、倒计时、暂停、
   重试、异常处理、结算界面以及 GSAP / Anime.js 动效。
 - `components/easter-egg/GestureCatExperience.tsx`：独立全屏“裸眼 3D”猫咪彩蛋，
-  负责手势映射、CSS 3D 卡片、鼠标/触摸降级以及摄像头释放。
+  负责手势映射、鼠标/触摸降级以及摄像头释放。
+- `components/easter-egg/CatReliefScene.tsx`：Three.js WebGL 透明角色浮雕，
+  负责轮廓厚度、动态光照、景深推进、光环和空间粒子。
 - `lib/hands/runtime.ts`：加载本地 MediaPipe Hand Landmarker，最多识别两只手，
   同样支持 GPU 优先、CPU 降级。
 
@@ -34,8 +36,8 @@
 点击主页面左上角 `MOVE SYNC` 标记即可进入。彩蛋与舞蹈计分完全独立，进入前会
 停止主挑战并释放其摄像头；退出彩蛋时也会停止手部识别并释放摄像头。
 
-- 单手左右/上下移动：控制卡片绕 Y/X 轴旋转。
-- 双手之间的距离：控制卡片缩放。
+- 单手左右/上下移动：控制立体角色绕 Y/X 轴旋转。
+- 双手之间的距离：控制立体角色缩放。
 - 单手拇指与食指捏合：在只有一只手时控制缩放。
 - 手掌靠近镜头：根据手掌视觉尺寸估算景深和前后推进。
 - 摄像头不可用或权限被拒绝：自动切换至鼠标/触摸模式。鼠标移动控制旋转，
