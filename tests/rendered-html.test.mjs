@@ -32,6 +32,7 @@ test("server-renders the motion challenge shell", async () => {
   assert.match(html, /energy-bridge/);
   assert.match(html, /orb-rotor/);
   assert.match(html, /沉浸式动作挑战区域/);
+  assert.match(html, /打开裸眼 3D 手势彩蛋/);
   assert.doesNotMatch(html, /class="topbar"|class="readiness-strip"/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
@@ -69,7 +70,7 @@ test("ships valid reusable reference pose data", async () => {
 });
 
 test("includes local video, MediaPipe runtime and regeneration tooling", async () => {
-  const [video, model] = await Promise.all([
+  const [video, poseModel, handModel, catImage] = await Promise.all([
     stat(new URL("../public/dance.mp4", import.meta.url)),
     stat(
       new URL(
@@ -77,13 +78,24 @@ test("includes local video, MediaPipe runtime and regeneration tooling", async (
         import.meta.url,
       ),
     ),
+    stat(new URL("../public/mediapipe/hand_landmarker.task", import.meta.url)),
+    stat(new URL("../public/cat.jpg", import.meta.url)),
   ]);
   assert.ok(video.size > 1_000_000);
-  assert.ok(model.size > 1_000_000);
+  assert.ok(poseModel.size > 1_000_000);
+  assert.ok(handModel.size > 1_000_000);
+  assert.ok(catImage.size > 100_000);
   await Promise.all([
     access(new URL("../scripts/extract_pose.py", import.meta.url)),
     access(new URL("../lib/pose/scoring.ts", import.meta.url)),
     access(new URL("../lib/pose/settlement.ts", import.meta.url)),
     access(new URL("../lib/pose/config.ts", import.meta.url)),
+    access(new URL("../lib/hands/runtime.ts", import.meta.url)),
+    access(
+      new URL(
+        "../components/easter-egg/GestureCatExperience.tsx",
+        import.meta.url,
+      ),
+    ),
   ]);
 });

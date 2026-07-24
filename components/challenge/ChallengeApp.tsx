@@ -4,6 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { animate, stagger } from "animejs";
 import gsap from "gsap";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import GestureCatExperience from "@/components/easter-egg/GestureCatExperience";
 import { demoVideoUrl, scoringConfig, standardDataUrl } from "@/lib/pose/config";
 import { drawCameraPose } from "@/lib/pose/draw";
 import { averageVisibility, interpolateReferenceFrame } from "@/lib/pose/geometry";
@@ -139,6 +140,7 @@ export default function ChallengeApp() {
   const [result, setResult] = useState<ChallengeResult | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [videoReady, setVideoReady] = useState(false);
+  const [gestureEggOpen, setGestureEggOpen] = useState(false);
 
   const transition = useCallback((next: ChallengePhase) => {
     phaseRef.current = next;
@@ -640,6 +642,11 @@ export default function ChallengeApp() {
     transition("ready");
   }, [stopCamera, transition]);
 
+  const openGestureEgg = useCallback(() => {
+    resetChallenge();
+    setGestureEggOpen(true);
+  }, [resetChallenge]);
+
   const scoreTone = score.total >= 88 ? "great" : score.total >= 68 ? "good" : "warm";
   const isBusy = phase === "preparing" || phase === "countdown";
 
@@ -663,14 +670,19 @@ export default function ChallengeApp() {
           <b>LIVE</b><i /><i /><i /><span>AI</span>
         </div>
 
-        <div className="coach-mark hud-item" aria-hidden="true">
+        <button
+          className="coach-mark hud-item"
+          type="button"
+          onClick={openGestureEgg}
+          aria-label="打开裸眼 3D 手势彩蛋"
+        >
           <span><Zap size={17} /></span>
           <strong>MOVE SYNC</strong>
           <small>AI MOTION COACH</small>
           <div className="beat-meter">
             {Array.from({ length: 5 }, (_, index) => <i key={index} />)}
           </div>
-        </div>
+        </button>
 
         <div className={`score-orb hud-item ${scoreTone}`} aria-live="polite">
           <div className="orb-rotor" aria-hidden="true">
@@ -852,6 +864,9 @@ export default function ChallengeApp() {
             </button>
           </section>
         </div>
+      )}
+      {gestureEggOpen && (
+        <GestureCatExperience onClose={() => setGestureEggOpen(false)} />
       )}
     </main>
   );
