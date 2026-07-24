@@ -25,8 +25,11 @@ test("server-renders the motion challenge shell", async () => {
   assert.match(html, /MOVE/);
   assert.match(html, /SYNC/);
   assert.match(html, /开始挑战/);
-  assert.match(html, /示范动作/);
-  assert.match(html, /你的画面/);
+  assert.match(html, /教练示范/);
+  assert.match(html, /我的画面/);
+  assert.match(html, /particle-layer/);
+  assert.match(html, /沉浸式动作挑战区域/);
+  assert.doesNotMatch(html, /class="topbar"|class="readiness-strip"/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
 

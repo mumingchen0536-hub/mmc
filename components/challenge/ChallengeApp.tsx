@@ -1,5 +1,8 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
+import { animate, stagger } from "animejs";
+import gsap from "gsap";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { demoVideoUrl, scoringConfig, standardDataUrl } from "@/lib/pose/config";
 import { drawCameraPose } from "@/lib/pose/draw";
@@ -42,13 +45,12 @@ const Pause = makeGlyph("Ⅱ");
 const Play = makeGlyph("▶");
 const RefreshCw = makeGlyph("↻");
 const RotateCcw = makeGlyph("↺");
-const ShieldCheck = makeGlyph("◇");
-const Sparkles = makeGlyph("✦");
 const Square = makeGlyph("■");
 const Trophy = makeGlyph("♛");
-const Users = makeGlyph("♟");
 const Video = makeGlyph("▣");
 const Zap = makeGlyph("ϟ");
+
+gsap.registerPlugin(useGSAP);
 
 const EMPTY_SCORE: PoseScore = {
   total: 0, arms: 0, legs: 0, torso: 0, confidence: 0, mirroredMatch: false,
@@ -81,9 +83,12 @@ const bestPartLabel: Record<ChallengeResult["bestPart"], string> = {
 };
 
 export default function ChallengeApp() {
+  const shellRef = useRef<HTMLElement>(null);
   const demoVideoRef = useRef<HTMLVideoElement>(null);
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
   const cameraCanvasRef = useRef<HTMLCanvasElement>(null);
+  const scoreNumberRef = useRef<HTMLElement>(null);
+  const particleLayerRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof getPoseLandmarker>> | null>(null);
   const animationFrameRef = useRef<number | null>(null);
@@ -94,6 +99,8 @@ export default function ChallengeApp() {
   const lastSampleAtRef = useRef(-Infinity);
   const lastDetectedAtRef = useRef(0);
   const lastCameraTimeRef = useRef(-1);
+  const lastCelebrationRef = useRef("");
+  const celebrationAnimationRef = useRef<ReturnType<typeof animate> | null>(null);
   const loopRef = useRef<() => void>(() => undefined);
 
   const [phase, setPhaseState] = useState<ChallengePhase>("ready");
@@ -148,6 +155,162 @@ export default function ChallengeApp() {
   const progress = durationSeconds
     ? Math.min(100, (currentTime / durationSeconds) * 100)
     : 0;
+  const roundedScore = Math.round(score.total);
+  const progressStage = progress >= 66 ? 2 : progress >= 33 ? 1 : 0;
+
+  useGSAP(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    gsap.fromTo(
+      ".video-card",
+      {
+        autoAlpha: 0,
+        scale: 0.92,
+        rotationX: (index) => index === 0 ? 10 : -10,
+        y: (index) => index === 0 ? -44 : 44,
+        transformPerspective: 1200,
+      },
+      {
+        autoAlpha: 1,
+        scale: 1,
+        rotationX: 0,
+        y: 0,
+        duration: 1.05,
+        stagger: 0.12,
+        ease: "power4.out",
+        clearProps: "transform,visibility",
+      },
+    );
+    gsap.fromTo(
+      ".hud-item",
+      { autoAlpha: 0, scale: 0.86, y: 18 },
+      {
+        autoAlpha: 1,
+        scale: 1,
+        y: 0,
+        duration: 0.72,
+        stagger: 0.07,
+        delay: 0.38,
+        ease: "back.out(1.8)",
+        clearProps: "transform,visibility",
+      },
+    );
+  }, { scope: shellRef });
+
+  useGSAP(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (phase === "running") {
+      gsap.fromTo(
+        ".video-card",
+        { scale: 0.987 },
+        {
+          scale: 1,
+          duration: 0.9,
+          stagger: 0.06,
+          ease: "elastic.out(1, 0.35)",
+          clearProps: "transform",
+        },
+      );
+    } else if (phase === "paused") {
+      gsap.to(".video-card", {
+        scale: 0.992,
+        duration: 0.32,
+        ease: "power2.out",
+      });
+    }
+  }, {
+    dependencies: [phase],
+    scope: shellRef,
+    revertOnUpdate: true,
+  });
+
+  useGSAP(() => {
+    if (phase !== "running" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      ".stage-flare",
+      { autoAlpha: 0.2, scaleX: 0.12 },
+      {
+        autoAlpha: 0.92,
+        scaleX: 1,
+        duration: 0.85,
+        ease: "elastic.out(1, 0.38)",
+        repeat: 1,
+        yoyo: true,
+      },
+    );
+  }, {
+    dependencies: [progressStage, phase],
+    scope: shellRef,
+    revertOnUpdate: true,
+  });
+
+  useEffect(() => {
+    const element = scoreNumberRef.current;
+    if (!element) return;
+    const from = Number(element.dataset.score ?? 0);
+    const counter = { value: from };
+    element.dataset.score = String(roundedScore);
+    const scoreAnimation = animate(counter, {
+      value: roundedScore,
+      duration: 260,
+      ease: "out(3)",
+      onUpdate: () => {
+        element.textContent = String(Math.round(counter.value));
+      },
+    });
+    return () => {
+      scoreAnimation.cancel();
+    };
+  }, [roundedScore]);
+
+  const triggerCelebration = useCallback(() => {
+    const layer = particleLayerRef.current;
+    if (!layer ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const particles = Array.from(layer.children) as HTMLElement[];
+    celebrationAnimationRef.current?.cancel();
+    celebrationAnimationRef.current = animate(particles, {
+      translateX: (_target, index) => {
+        const particleIndex = index ?? 0;
+        return Math.cos((particleIndex / particles.length) * Math.PI * 2) *
+          (82 + (particleIndex % 4) * 16);
+      },
+      translateY: (_target, index) => {
+        const particleIndex = index ?? 0;
+        return Math.sin((particleIndex / particles.length) * Math.PI * 2) *
+          (58 + (particleIndex % 3) * 15);
+      },
+      rotate: (_target, index) => {
+        const particleIndex = index ?? 0;
+        return `${particleIndex % 2 ? "-" : ""}${110 + particleIndex * 17}deg`;
+      },
+      scale: [0.25, 1.25, 0],
+      opacity: [0, 1, 0],
+      duration: 820,
+      delay: stagger(14, { from: "center" }),
+      ease: "out(4)",
+    });
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "running") return;
+    const celebrationKey = combo >= 5 && combo % 5 === 0
+      ? `combo-${combo}`
+      : roundedScore >= 90
+        ? "excellent"
+        : "";
+    if (celebrationKey && celebrationKey !== lastCelebrationRef.current) {
+      lastCelebrationRef.current = celebrationKey;
+      triggerCelebration();
+    }
+    if (!celebrationKey && roundedScore < 82) lastCelebrationRef.current = "";
+  }, [combo, phase, roundedScore, triggerCelebration]);
+
+  useEffect(() => () => {
+    celebrationAnimationRef.current?.cancel();
+  }, []);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -392,45 +555,37 @@ export default function ChallengeApp() {
   const isBusy = phase === "preparing" || phase === "countdown";
 
   return (
-    <main className="challenge-shell">
+    <main ref={shellRef} className={`challenge-shell phase-${phase}`}>
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
+      <span className="sr-only" aria-live="polite">{modelMessage}</span>
 
-      <header className="topbar">
-        <div className="brand-lockup">
-          <div className="brand-mark"><Zap size={21} strokeWidth={2.8} aria-hidden /></div>
-          <div>
-            <div className="brand-name">MOVE<span>SYNC</span></div>
-            <div className="brand-caption">跟练动作挑战</div>
-          </div>
+      <section className="challenge-stage" aria-label="沉浸式动作挑战区域">
+        <div className="coach-mark hud-item" aria-hidden="true">
+          <span><Zap size={17} /></span>
+          <strong>MOVE SYNC</strong>
+          <small>AI MOTION COACH</small>
         </div>
-        <div className="header-status">
-          <span className={`model-dot ${standardData ? "is-ready" : ""}`} />
-          {modelMessage}
-        </div>
-        <div className="event-pill"><Sparkles size={16} aria-hidden />16 秒动感挑战</div>
-      </header>
 
-      <section className="hero-row">
-        <div>
-          <div className="eyebrow"><span>LIVE</span>AI 姿态实时评分</div>
-          <h1>照着跳，<em>分数见真章</em></h1>
-          <p>完整跟随示范动作，解锁你的节拍表现与活动积分。</p>
-        </div>
-        <div className={`score-orb ${scoreTone}`}>
+        <div className={`score-orb hud-item ${scoreTone}`} aria-live="polite">
           <div className="score-orb-label">实时得分</div>
-          <strong>{Math.round(score.total)}</strong>
+          <strong ref={scoreNumberRef} data-score={roundedScore}>{roundedScore}</strong>
           <div className="score-orb-combo">{combo >= 3 ? `COMBO × ${combo}` : "满分 100"}</div>
         </div>
-      </section>
 
-      <section className="challenge-stage" aria-label="动作挑战区域">
+        <div ref={particleLayerRef} className="particle-layer" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, index) => (
+            <span key={index} className={`particle particle-${index % 3}`} />
+          ))}
+        </div>
+        <div className="stage-flare" aria-hidden="true" />
+
         <div className="video-grid">
           <article className="video-card demo-card">
             <div className="video-label">
               <span className="label-icon"><Video size={17} /></span>
-              <div><strong>示范动作</strong><small>跟随视频保持节奏</small></div>
-              <span className="live-chip">STANDARD</span>
+              <div><strong>教练示范</strong><small>跟随节拍 · 保持同步</small></div>
+              <span className="live-chip">COACH</span>
             </div>
             <div className="video-surface">
               <video
@@ -453,7 +608,7 @@ export default function ChallengeApp() {
           <article className="video-card camera-card">
             <div className="video-label">
               <span className="label-icon lime"><Camera size={17} /></span>
-              <div><strong>你的画面</strong><small>{peopleState}</small></div>
+              <div><strong>我的画面</strong><small>{peopleState}</small></div>
               <span className={`tracking-chip ${phase === "running" ? "is-tracking" : ""}`}>
                 <span />{phase === "running" ? "TRACKING" : "STANDBY"}
               </span>
@@ -480,19 +635,19 @@ export default function ChallengeApp() {
           </article>
         </div>
 
-        <aside className="score-panel">
-          <div className="feedback-card">
+        <aside className="score-panel" aria-label="挑战控制与实时反馈">
+          <div className="feedback-card hud-item">
             <div className="feedback-icon">
               {phase === "running" ? <Zap size={22} fill="currentColor" /> : <Gauge size={22} />}
             </div>
             <div><span>动作提示</span><strong>{feedback}</strong></div>
           </div>
-          <div className="part-scores">
+          <div className="part-scores hud-item">
             <PartScore label="手臂" value={score.arms} color="purple" />
             <PartScore label="腿部" value={score.legs} color="lime" />
             <PartScore label="躯干" value={score.torso} color="orange" />
           </div>
-          <div className="challenge-progress">
+          <div className="challenge-progress hud-item">
             <div className="progress-meta">
               <span>挑战进度</span>
               <strong>{formatTime(currentTime)} / {formatTime(durationSeconds)}</strong>
@@ -507,7 +662,7 @@ export default function ChallengeApp() {
               <span className={progress >= 66 ? "active" : ""}>定格</span>
             </div>
           </div>
-          <div className="control-row">
+          <div className="control-row hud-item">
             {phase === "ready" || phase === "error" ? (
               <button className="primary-action" type="button" onClick={startChallenge}
                 disabled={!standardData || !videoReady}>
@@ -540,16 +695,6 @@ export default function ChallengeApp() {
             </div>
           )}
         </aside>
-      </section>
-
-      <section className="readiness-strip" aria-label="挑战前准备">
-        <div className="strip-title">
-          <ShieldCheck size={20} /><span><strong>开始前确认</strong>三步获得更准确评分</span>
-        </div>
-        <ReadinessItem icon={<Users size={17} />} text="镜头前仅一人" />
-        <ReadinessItem icon={<Camera size={17} />} text="全身保持入镜" />
-        <ReadinessItem icon={<Sparkles size={17} />} text="光线明亮均匀" />
-        <ReadinessItem icon={<Zap size={17} />} text="跟随视频节拍" />
       </section>
 
       {phase === "results" && result && (
@@ -599,8 +744,4 @@ function PartScore({ label, value, color }: {
       <div className={`mini-track ${color}`}><span style={{ width: `${Math.min(100, value)}%` }} /></div>
     </div>
   );
-}
-
-function ReadinessItem({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return <div className="readiness-item"><span>{icon}</span>{text}</div>;
 }
