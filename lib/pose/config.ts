@@ -26,6 +26,7 @@ export const scoringConfig = {
   points: {
     completionWeight: 0.2,
     scoreWeight: 0.8,
+    minimumCompletionForPoints: 50,
     tiers: [
       { min: 92, points: 120, rating: "S · 节拍王者" },
       { min: 84, points: 95, rating: "A · 动作达人" },
@@ -38,4 +39,3 @@ export const scoringConfig = {
 
 export const standardDataUrl = "/data/dance.pose.json";
 export const demoVideoUrl = "/dance.mp4";
-

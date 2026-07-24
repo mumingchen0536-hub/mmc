@@ -22,7 +22,7 @@ export function toLandmarkTuples(
 
 export async function getPoseLandmarker() {
   if (!poseLandmarkerPromise) {
-    poseLandmarkerPromise = (async () => {
+    const initialization = (async () => {
       const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const options = {
         runningMode: "VIDEO" as const,
@@ -49,6 +49,11 @@ export async function getPoseLandmarker() {
         });
       }
     })();
+    poseLandmarkerPromise = initialization.catch((error) => {
+      // A transient model or WebGL failure should not poison every later retry.
+      poseLandmarkerPromise = null;
+      throw error;
+    });
   }
   return poseLandmarkerPromise;
 }

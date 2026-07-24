@@ -215,6 +215,10 @@ button { -webkit-tap-highlight-color: transparent; }
   position: absolute; inset: 0;
   width: 100%; height: 100%; object-fit: cover;
 }
+.demo-card .video-surface video,
+.camera-surface canvas {
+  object-fit: contain;
+}
 .camera-surface video { opacity: 0; pointer-events: none; }
 .surface-vignette {
   position: absolute; inset: 0; pointer-events: none;

@@ -66,23 +66,27 @@ function comparePose(
         );
       }, 0) / group.angles.length;
 
+    let positionSimilarity = 0;
+    let positionWeight = 0;
+    for (const index of group.points) {
+      const userPoint = userNormalized[index];
+      const referencePoint = referenceNormalized[index];
+      const visibility = Math.min(userPoint[3], referencePoint[3]);
+      if (visibility < 0.25) continue;
+      const difference = Math.hypot(
+        userPoint[0] - referencePoint[0],
+        userPoint[1] - referencePoint[1],
+        (userPoint[2] - referencePoint[2]) * 0.45,
+      );
+      positionSimilarity +=
+        similarityFromDifference(
+          difference,
+          scoringConfig.thresholds.normalizedDistance,
+        ) * visibility;
+      positionWeight += visibility;
+    }
     const positionScore =
-      group.points.reduce<number>((sum, index) => {
-        const userPoint = userNormalized[index];
-        const referencePoint = referenceNormalized[index];
-        const difference = Math.hypot(
-          userPoint[0] - referencePoint[0],
-          userPoint[1] - referencePoint[1],
-          (userPoint[2] - referencePoint[2]) * 0.45,
-        );
-        return (
-          sum +
-          similarityFromDifference(
-            difference,
-            scoringConfig.thresholds.normalizedDistance,
-          )
-        );
-      }, 0) / group.points.length;
+      positionWeight > 0 ? positionSimilarity / positionWeight : angleScore;
 
     const orientationDifference =
       groupName === "torso"
@@ -122,12 +126,16 @@ export function scorePose(
   );
   const selected = mirrored.total > direct.total ? mirrored : direct;
   const confidence = averageVisibility(userLandmarks);
-  const confidenceFactor = clamp(
+  const normalizedConfidence = clamp(
     (confidence - scoringConfig.minimumVisibility) /
       (1 - scoringConfig.minimumVisibility),
-    0.65,
+    0,
     1,
   );
+  // Visibility below the configured threshold is filtered before scoring.
+  // Above it, confidence is only a small stabilizer so pose quality—not lighting—
+  // remains the main source of the score.
+  const confidenceFactor = 0.96 + normalizedConfidence * 0.04;
 
   return {
     total: selected.total * confidenceFactor,

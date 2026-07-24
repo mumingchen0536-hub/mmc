@@ -55,6 +55,23 @@ const EMPTY_SCORE: PoseScore = {
 };
 const delay = (ms: number) =>
   new Promise((resolve) => window.setTimeout(resolve, ms));
+const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string) =>
+  new Promise<T>((resolve, reject) => {
+    const timeoutId = window.setTimeout(
+      () => reject(new DOMException(message, "TimeoutError")),
+      ms,
+    );
+    promise.then(
+      (value) => {
+        window.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timeoutId);
+        reject(error);
+      },
+    );
+  });
 const formatTime = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
     Math.floor(seconds % 60),
@@ -255,21 +272,47 @@ export default function ChallengeApp() {
     lastCameraTimeRef.current = -1;
 
     try {
-      const [stream, landmarker] = await Promise.all([
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new DOMException(
+          "Camera API unavailable",
+          "NotSupportedError",
+        );
+      }
+      const streamPromise = withTimeout(
         navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        }).then((stream) => {
+          // Store immediately so a later model-loading failure is guaranteed
+          // to release the already-open camera in the catch block.
+          if (token !== runTokenRef.current) {
+            stream.getTracks().forEach((track) => track.stop());
+          } else {
+            streamRef.current = stream;
+          }
+          return stream;
         }),
+        20_000,
+        "等待摄像头授权超时，请允许权限后重试。",
+      );
+      const landmarkerPromise = withTimeout(
         getPoseLandmarker(),
-      ]);
+        90_000,
+        "姿态模型加载超时，请检查网络或刷新后重试。",
+      );
+      const [stream, landmarker] = await Promise.all([streamPromise, landmarkerPromise]);
       if (token !== runTokenRef.current) {
         stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
         return;
       }
-      streamRef.current = stream;
       landmarkerRef.current = landmarker;
       camera.srcObject = stream;
-      await camera.play();
+      await withTimeout(
+        camera.play(),
+        10_000,
+        "摄像头画面启动超时，请检查设备是否被其他应用占用。",
+      );
       if (cameraCanvasRef.current) drawCameraPose(cameraCanvasRef.current, camera);
       setPeopleState("摄像头已连接");
       transition("countdown");
@@ -286,12 +329,25 @@ export default function ChallengeApp() {
       await demo.play();
       startLoop();
     } catch (error) {
+      // Invalidates late camera/model completions so they cannot resurrect a
+      // failed run or leave the camera active behind the error screen.
+      runTokenRef.current += 1;
       stopCamera();
       const cameraDenied = error instanceof DOMException &&
         (error.name === "NotAllowedError" || error.name === "PermissionDeniedError");
-      setErrorMessage(cameraDenied
-        ? "摄像头权限被拒绝。请在浏览器地址栏允许摄像头后重试。"
-        : "摄像头或姿态模型启动失败。请确认设备可用并刷新页面重试。");
+      const cameraUnavailable =
+        error instanceof DOMException && error.name === "NotSupportedError";
+      const startupTimedOut =
+        error instanceof DOMException && error.name === "TimeoutError";
+      setErrorMessage(
+        cameraDenied
+          ? "摄像头权限被拒绝。请在浏览器地址栏允许摄像头后重试。"
+          : cameraUnavailable
+            ? "当前页面无法调用摄像头，请使用 HTTPS 或 localhost 打开。"
+            : startupTimedOut
+              ? error.message
+            : "摄像头或姿态模型启动失败。请确认设备可用并刷新页面重试。",
+      );
       setPeopleState("启动失败");
       transition("error");
     }
@@ -497,12 +553,17 @@ export default function ChallengeApp() {
       </section>
 
       {phase === "results" && result && (
-        <div className="result-backdrop" role="dialog" aria-modal="true">
+        <div
+          className="result-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="result-title"
+        >
           <section className="result-card">
             <button className="result-close" type="button" onClick={resetChallenge}
               aria-label="关闭结算">×</button>
             <div className="result-kicker"><Trophy size={18} />CHALLENGE COMPLETE</div>
-            <h2>挑战完成！</h2>
+            <h2 id="result-title">挑战完成！</h2>
             <p>{result.rating}</p>
             <div className="result-score-ring"><strong>{result.finalScore}</strong><span>最终得分</span></div>
             <div className="result-highlights">
