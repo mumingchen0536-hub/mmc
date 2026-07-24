@@ -78,6 +78,30 @@ const formatTime = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
     Math.floor(seconds % 60),
   ).padStart(2, "0")}`;
+const waitForPlayableVideo = (video: HTMLVideoElement) => {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      video.removeEventListener("loadeddata", handleReady);
+      video.removeEventListener("canplay", handleReady);
+      video.removeEventListener("error", handleError);
+    };
+    const handleReady = () => {
+      cleanup();
+      resolve();
+    };
+    const handleError = () => {
+      cleanup();
+      reject(new DOMException("示范视频加载失败", "NotSupportedError"));
+    };
+    video.addEventListener("loadeddata", handleReady, { once: true });
+    video.addEventListener("canplay", handleReady, { once: true });
+    video.addEventListener("error", handleError, { once: true });
+    video.load();
+  });
+};
 const bestPartLabel: Record<ChallengeResult["bestPart"], string> = {
   arms: "上肢动作", legs: "腿部节奏", torso: "躯干控制",
 };
@@ -147,6 +171,27 @@ export default function ChallengeApp() {
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, [transition]);
+
+  // A cached video can become playable before React attaches onCanPlay.
+  // Read readyState on mount as well as listening for later media events.
+  useEffect(() => {
+    const demo = demoVideoRef.current;
+    if (!demo) return;
+    const syncReadiness = () => {
+      setVideoReady(demo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
+    };
+    syncReadiness();
+    demo.addEventListener("loadeddata", syncReadiness);
+    demo.addEventListener("canplay", syncReadiness);
+    demo.addEventListener("canplaythrough", syncReadiness);
+    demo.addEventListener("emptied", syncReadiness);
+    return () => {
+      demo.removeEventListener("loadeddata", syncReadiness);
+      demo.removeEventListener("canplay", syncReadiness);
+      demo.removeEventListener("canplaythrough", syncReadiness);
+      demo.removeEventListener("emptied", syncReadiness);
+    };
+  }, []);
 
   const durationSeconds = useMemo(
     () => (standardData?.durationMs ?? 0) / 1000,
@@ -242,6 +287,43 @@ export default function ChallengeApp() {
     );
   }, {
     dependencies: [progressStage, phase],
+    scope: shellRef,
+    revertOnUpdate: true,
+  });
+
+  useGSAP(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || phase !== "running") return;
+    gsap.fromTo(
+      ".energy-tick",
+      { scaleY: 0.28, autoAlpha: 0.28 },
+      {
+        scaleY: 1,
+        autoAlpha: 1,
+        duration: 0.42,
+        stagger: { each: 0.055, from: "center", repeat: -1, yoyo: true },
+        ease: "power2.inOut",
+      },
+    );
+    gsap.fromTo(
+      ".scan-curtain",
+      { yPercent: -105, autoAlpha: 0 },
+      {
+        yPercent: 105,
+        autoAlpha: 0.72,
+        duration: 2.8,
+        repeat: -1,
+        ease: "none",
+      },
+    );
+    gsap.to(".orb-rotor", {
+      rotation: 360,
+      duration: 9,
+      repeat: -1,
+      ease: "none",
+    });
+  }, {
+    dependencies: [phase],
     scope: shellRef,
     revertOnUpdate: true,
   });
@@ -415,8 +497,8 @@ export default function ChallengeApp() {
     const referenceData = standardDataRef.current;
     const demo = demoVideoRef.current;
     const camera = cameraVideoRef.current;
-    if (!referenceData || !demo || !camera || !videoReady) {
-      setErrorMessage("示范视频或标准动作仍在加载，请稍后再试。");
+    if (!referenceData || !demo || !camera) {
+      setErrorMessage("标准动作仍在加载，请稍后再试。");
       transition("error");
       return;
     }
@@ -435,6 +517,13 @@ export default function ChallengeApp() {
     lastCameraTimeRef.current = -1;
 
     try {
+      await withTimeout(
+        waitForPlayableVideo(demo),
+        15_000,
+        "示范视频加载超时，请刷新页面后重试。",
+      );
+      if (token !== runTokenRef.current) return;
+      setVideoReady(true);
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new DOMException(
           "Camera API unavailable",
@@ -514,7 +603,7 @@ export default function ChallengeApp() {
       setPeopleState("启动失败");
       transition("error");
     }
-  }, [startLoop, stopCamera, transition, videoReady]);
+  }, [startLoop, stopCamera, transition]);
 
   const togglePause = useCallback(async () => {
     const demo = demoVideoRef.current;
@@ -561,13 +650,33 @@ export default function ChallengeApp() {
       <span className="sr-only" aria-live="polite">{modelMessage}</span>
 
       <section className="challenge-stage" aria-label="沉浸式动作挑战区域">
+        <div className="arena-atmosphere" aria-hidden="true">
+          <span className="arena-grid" />
+          <span className="arena-horizon" />
+          <span className="arena-bloom arena-bloom-left" />
+          <span className="arena-bloom arena-bloom-right" />
+        </div>
+        <div className="system-rail system-rail-left" aria-hidden="true">
+          <span>01</span><i /><i /><i /><b>MOTION</b>
+        </div>
+        <div className="system-rail system-rail-right" aria-hidden="true">
+          <b>LIVE</b><i /><i /><i /><span>AI</span>
+        </div>
+
         <div className="coach-mark hud-item" aria-hidden="true">
           <span><Zap size={17} /></span>
           <strong>MOVE SYNC</strong>
           <small>AI MOTION COACH</small>
+          <div className="beat-meter">
+            {Array.from({ length: 5 }, (_, index) => <i key={index} />)}
+          </div>
         </div>
 
         <div className={`score-orb hud-item ${scoreTone}`} aria-live="polite">
+          <div className="orb-rotor" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => <i key={index} />)}
+          </div>
+          <div className="orb-core" aria-hidden="true" />
           <div className="score-orb-label">实时得分</div>
           <strong ref={scoreNumberRef} data-score={roundedScore}>{roundedScore}</strong>
           <div className="score-orb-combo">{combo >= 3 ? `COMBO × ${combo}` : "满分 100"}</div>
@@ -579,6 +688,11 @@ export default function ChallengeApp() {
           ))}
         </div>
         <div className="stage-flare" aria-hidden="true" />
+        <div className="energy-bridge" aria-hidden="true">
+          {Array.from({ length: 17 }, (_, index) => (
+            <i key={index} className="energy-tick" />
+          ))}
+        </div>
 
         <div className="video-grid">
           <article className="video-card demo-card">
@@ -590,6 +704,7 @@ export default function ChallengeApp() {
             <div className="video-surface">
               <video
                 ref={demoVideoRef} src={demoVideoUrl} muted playsInline preload="auto"
+                onLoadedData={() => setVideoReady(true)}
                 onCanPlay={() => setVideoReady(true)}
                 onEnded={finishChallenge}
                 onError={() => {
@@ -616,6 +731,7 @@ export default function ChallengeApp() {
             <div className="video-surface camera-surface">
               <video ref={cameraVideoRef} muted playsInline />
               <canvas ref={cameraCanvasRef} />
+              <div className="scan-curtain" aria-hidden="true" />
               {(phase === "ready" || phase === "preparing") && (
                 <div className="camera-placeholder">
                   <div className="body-guide"><span className="guide-head" /><span className="guide-body" /></div>
@@ -665,7 +781,8 @@ export default function ChallengeApp() {
           <div className="control-row hud-item">
             {phase === "ready" || phase === "error" ? (
               <button className="primary-action" type="button" onClick={startChallenge}
-                disabled={!standardData || !videoReady}>
+                disabled={!standardData}
+                aria-describedby={!videoReady ? "video-warmup-status" : undefined}>
                 <Play size={20} fill="currentColor" />开始挑战<ChevronRight size={19} />
               </button>
             ) : isBusy ? (
@@ -687,6 +804,11 @@ export default function ChallengeApp() {
                   <Square size={16} fill="currentColor" />结束
                 </button>
               </>
+            )}
+            {!videoReady && standardData && (
+              <span id="video-warmup-status" className="sr-only">
+                点击后将自动完成示范视频加载
+              </span>
             )}
           </div>
           {errorMessage && (

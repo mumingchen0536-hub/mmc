@@ -28,9 +28,23 @@ test("server-renders the motion challenge shell", async () => {
   assert.match(html, /教练示范/);
   assert.match(html, /我的画面/);
   assert.match(html, /particle-layer/);
+  assert.match(html, /arena-atmosphere/);
+  assert.match(html, /energy-bridge/);
+  assert.match(html, /orb-rotor/);
   assert.match(html, /沉浸式动作挑战区域/);
   assert.doesNotMatch(html, /class="topbar"|class="readiness-strip"/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
+});
+
+test("recovers cached demo video readiness without locking the start button", async () => {
+  const source = await readFile(
+    new URL("../components/challenge/ChallengeApp.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /readyState >= HTMLMediaElement\.HAVE_CURRENT_DATA/);
+  assert.match(source, /waitForPlayableVideo\(demo\)/);
+  assert.match(source, /disabled=\{!standardData\}/);
+  assert.doesNotMatch(source, /disabled=\{!standardData \|\| !videoReady\}/);
 });
 
 test("ships valid reusable reference pose data", async () => {
