@@ -1,0 +1,8 @@
+* text=auto
+
+*.jpg binary
+*.png binary
+*.mp4 binary
+*.task binary
+*.wasm binary
+

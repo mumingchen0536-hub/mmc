@@ -29,3 +29,6 @@ yarn-error.log*
 .env*
 .vercel
 next-env.d.ts
+
+# local source asset used to create public/cat-cutout.png
+/cat.jpg
