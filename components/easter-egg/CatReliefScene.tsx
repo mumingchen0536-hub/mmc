@@ -325,7 +325,9 @@ export default function CatReliefScene({ motionRef, onReady }: CatReliefScenePro
         y: 0,
         z: 0,
       };
-      const clock = new THREE.Clock();
+      const timer = new THREE.Timer();
+      timer.connect(document);
+      disposables.push(timer);
 
       const resize = () => {
         const width = Math.max(1, canvas.clientWidth);
@@ -338,10 +340,11 @@ export default function CatReliefScene({ motionRef, onReady }: CatReliefScenePro
       resizeObserver.observe(canvas);
       resize();
 
-      const render = () => {
+      const render = (timestamp?: number) => {
         if (disposed) return;
-        const delta = Math.min(clock.getDelta(), 0.05);
-        const elapsed = clock.elapsedTime;
+        timer.update(timestamp);
+        const delta = Math.min(timer.getDelta(), 0.05);
+        const elapsed = timer.getElapsed();
         const target = motionRef.current;
         const easing = 1 - Math.pow(0.001, delta);
         current.rotateX = THREE.MathUtils.lerp(
