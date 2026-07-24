@@ -43,4 +43,3 @@ publication and redistribution depend on the rights held by their respective cre
 Before using this project in a public event, commercial product, hosted service or redistributed
 template, replace the demo video and character imagery with assets for which you have the required
 rights.
-
