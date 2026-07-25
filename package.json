@@ -13,7 +13,8 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm test",
-    "pose:extract": "python scripts/extract_pose.py dance.mp4 --output public/data/dance.pose.json --interval-ms 100"
+    "pose:extract": "python scripts/extract_pose.py dance.mp4 --output public/data/dance.pose.json --interval-ms 100",
+    "cat3d:spec": "node scripts/build_cat_dimension_spec.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

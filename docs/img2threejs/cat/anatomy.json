@@ -1,0 +1,53 @@
+{
+  "sourceImage": "E:\\动捕跳舞\\public\\cat-cutout.png",
+  "overlayImage": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\anatomy-overlay.png",
+  "anatomy": {
+    "styleHeads": 2.5,
+    "proportions": {
+      "headUnit": 0.4,
+      "torso": 0.56,
+      "legs": 0.94,
+      "shoulderWidth": 1.25,
+      "hipWidth": 0.66
+    },
+    "pose": {
+      "type": "symmetric open-arm neutral stance",
+      "jointAngles": {
+        "neck": [0, 0, 0],
+        "leftShoulder": [0, 0, -42],
+        "rightShoulder": [0, 0, 42],
+        "leftElbow": [0, 0, -12],
+        "rightElbow": [0, 0, 12],
+        "leftWrist": [0, 0, 4],
+        "rightWrist": [0, 0, -4],
+        "leftHip": [0, 0, -3],
+        "rightHip": [0, 0, 3],
+        "leftKnee": [0, 0, 0],
+        "rightKnee": [0, 0, 0],
+        "leftAnkle": [0, 0, 0],
+        "rightAnkle": [0, 0, 0]
+      }
+    },
+    "faceLandmarks": {
+      "hairline": 0.08,
+      "eyeLine": 0.55,
+      "eyeSpacing": 0.43,
+      "noseBase": 0.67,
+      "mouthLine": 0.76,
+      "earTop": 0.02,
+      "earBottom": 0.32
+    },
+    "features": [
+      "wide rounded head",
+      "triangular cat ears",
+      "tall oval eyes",
+      "small yellow nose",
+      "six cheek whiskers",
+      "three-lobed black bow",
+      "open rounded paws",
+      "oversized rounded boots"
+    ],
+    "confidence": 0.91,
+    "note": "Front-view measurements are image-supported. All Z-depth and rear-surface decisions are symmetric stylized inference."
+  }
+}

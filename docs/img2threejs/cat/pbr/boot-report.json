@@ -1,0 +1,85 @@
+{
+  "ok": true,
+  "verdict": "pass",
+  "confidence": 0.86,
+  "estimatedFidelity": 0.86,
+  "targetThreshold": 0.7,
+  "materialId": "boot",
+  "sourceImage": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\detail-grid\\zone-r2c1.png",
+  "outDir": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot",
+  "palette": [
+    "#180C0B",
+    "#5F3632",
+    "#331E20",
+    "#D4AB89",
+    "#99664F"
+  ],
+  "maps": {
+    "albedo": {
+      "path": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot\\boot_albedo.png",
+      "url": "boot_albedo.png",
+      "channel": "albedo",
+      "source": "reference-pixel-extraction"
+    },
+    "roughness": {
+      "path": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot\\boot_roughness.png",
+      "url": "boot_roughness.png",
+      "channel": "roughness",
+      "source": "reference-pixel-extraction"
+    },
+    "height": {
+      "path": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot\\boot_height.png",
+      "url": "boot_height.png",
+      "channel": "height",
+      "source": "reference-pixel-extraction"
+    },
+    "normal": {
+      "path": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot\\boot_normal.png",
+      "url": "boot_normal.png",
+      "channel": "normal",
+      "source": "reference-pixel-extraction"
+    },
+    "ao": {
+      "path": "E:\\动捕跳舞\\docs\\img2threejs\\cat\\pbr\\boot\\boot_ao.png",
+      "url": "boot_ao.png",
+      "channel": "ao",
+      "source": "reference-pixel-extraction"
+    }
+  },
+  "diagnostics": {
+    "sourceWidth": 853,
+    "sourceHeight": 533,
+    "mapSize": 1024,
+    "cropBBoxPixels": {
+      "x": 288,
+      "y": 0,
+      "width": 288,
+      "height": 304
+    },
+    "mask": {
+      "backgroundColor": "#FFFFFF",
+      "backgroundNoise": 0.0,
+      "transparentPixelFraction": 0.0,
+      "foregroundCoverage": 0.1558
+    },
+    "mapStats": {
+      "valueRange": 0.6791,
+      "heightP90Gradient": 0.0526,
+      "roughnessBase": 0.695,
+      "roughnessVariation": 0.085,
+      "normalStrength": 0.218,
+      "blurRadius": 21
+    },
+    "palette": [
+      "#180C0B",
+      "#5F3632",
+      "#331E20",
+      "#D4AB89",
+      "#99664F"
+    ]
+  },
+  "warnings": [
+    "single-image inverse rendering cannot prove true physical PBR; confidence is capped"
+  ],
+  "limitation": "single-image PBR extraction is an estimate; 70%+ extraction confidence still needs render screenshot review"
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "anatomy-proportion",
+    "score": 0.8,
+    "visible": true,
+    "notes": "The 2.5-head chibi read, wide head, open arms, short torso and oversized boots are preserved; the browser rear-three-quarter view proves non-planar depth."
+  },
+  {
+    "id": "face-landmark-placement",
+    "score": 0.79,
+    "visible": true,
+    "notes": "Ears, oval eyes, yellow nose, six whiskers and the asymmetric three-volume bow remain legible; cheeks are intentionally more sculptural than the photograph."
+  },
+  {
+    "id": "pose-silhouette",
+    "score": 0.82,
+    "visible": true,
+    "notes": "Both arms and legs are visibly embedded in the torso, remain symmetric, and keep stable joints while the semantic root rotates."
+  },
+  {
+    "id": "outfit-and-palette",
+    "score": 0.76,
+    "visible": true,
+    "notes": "Black front/back garment volume, necklace, waist pearls, badge, glossy bow and rounded boots are all present; plush micro-fiber detail remains an approximation."
+  }
+]

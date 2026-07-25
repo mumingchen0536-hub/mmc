@@ -28,6 +28,18 @@ include:
 See `package.json`, `package-lock.json` and `scripts/requirements-pose.txt` for exact versions.
 The repository MIT License does not replace the licenses of these dependencies.
 
+## img2threejs
+
+The procedural character reconstruction follows the code-first workflow and quality gates from
+the upstream img2threejs project:
+
+- <https://github.com/hoainho/img2threejs>
+- <https://github.com/hoainho/img2threejs/blob/main/LICENSE>
+
+img2threejs is distributed under the Apache License 2.0. The runtime character implementation in
+this repository is project source code, while the upstream workflow and tools retain their own
+license and notices.
+
 ## Demo video and visual assets
 
 The following demo assets are distributed with the repository for local demonstration:
@@ -37,6 +49,8 @@ The following demo assets are distributed with the repository for local demonstr
 - `public/cat.jpg`
 - `public/cat-cutout.png`
 - `public/og.png`
+- reference-derived analysis images, material maps and comparison captures under
+  `docs/img2threejs/cat/`
 
 These files are not automatically licensed under the repository MIT License. Their use,
 publication and redistribution depend on the rights held by their respective creator or provider.

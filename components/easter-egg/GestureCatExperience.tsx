@@ -77,8 +77,8 @@ function motionFromHands(hands: NormalizedLandmark[][]): MotionState {
     : clamp(0.88 + ((pointDistance(hands[0][4], hands[0][8]) - 0.025) / 0.19) * 0.34, 0.82, 1.24);
 
   return {
-    rotateX: clamp((center.y - 0.5) * -54, -27, 27),
-    rotateY: clamp((mirroredX - 0.5) * 68, -34, 34),
+    rotateX: clamp((center.y - 0.5) * -68, -34, 34),
+    rotateY: clamp((mirroredX - 0.5) * 270, -135, 135),
     scale,
     x: clamp((mirroredX - 0.5) * 100, -50, 50),
     y: clamp((center.y - 0.5) * 64, -32, 32),
@@ -322,8 +322,8 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
     const normalizedY = clamp((clientY - bounds.top) / bounds.height, 0, 1);
     targetMotionRef.current = {
       ...targetMotionRef.current,
-      rotateX: (normalizedY - 0.5) * -42,
-      rotateY: (normalizedX - 0.5) * 58,
+      rotateX: (normalizedY - 0.5) * -62,
+      rotateY: (normalizedX - 0.5) * 330,
       x: (normalizedX - 0.5) * 74,
       y: (normalizedY - 0.5) * 46,
       lightX: normalizedX * 100,
@@ -394,7 +394,7 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
         <div className="gesture-cat-brand">
           <span>SECRET MODE</span>
           <strong>CAT DIMENSION</strong>
-          <small>SPATIAL GESTURE LAB</small>
+          <small>VOLUMETRIC GESTURE LAB · IMG2THREEJS</small>
         </div>
         <button type="button" className="gesture-cat-close" onClick={closeExperience}>
           <span>ESC</span>返回挑战
@@ -417,7 +417,7 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
         </Suspense>
         {!sceneReady && (
           <div className="gesture-cat-scene-loading">
-            <span />正在构建立体角色
+            <span />正在构建真实体积角色
           </div>
         )}
       </div>
@@ -426,7 +426,7 @@ export default function GestureCatExperience({ onClose }: { onClose: () => void 
         <span className="gesture-cat-kicker">CONTROL MAP</span>
         <h2>用双手触碰<br />另一个维度</h2>
         <div className="gesture-cat-guide-list">
-          <div><b>01</b><span>左右移动</span><strong>Y 轴旋转</strong></div>
+          <div><b>01</b><span>左右移动</span><strong>大角度环绕</strong></div>
           <div><b>02</b><span>上下移动</span><strong>X 轴旋转</strong></div>
           <div><b>03</b><span>双手拉伸</span><strong>缩放角色</strong></div>
           <div><b>04</b><span>靠近镜头</span><strong>空间推进</strong></div>

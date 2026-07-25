@@ -1,0 +1,369 @@
+{
+  "targetName": "Cat Dimension Character",
+  "sourceImage": "E:\\动捕跳舞\\public\\cat-cutout.png",
+  "preSpecAssessment": {
+    "objectClass": {
+      "primaryType": "stylized chibi cat mascot",
+      "primaryDomain": "character",
+      "formLanguage": [
+        "organic",
+        "character-like",
+        "soft-sculptural",
+        "fabric-like"
+      ],
+      "structureKind": [
+        "compound object",
+        "articulated assembly",
+        "layered shell"
+      ],
+      "motionPotential": [
+        "whole-object transform",
+        "articulated"
+      ],
+      "materialFamilies": [
+        "fur-like",
+        "cloth",
+        "lacquered plastic",
+        "pearl"
+      ],
+      "notes": "Single frontal image of a chibi cat mascot. The visible front is strong evidence; side depth and the back are symmetric, stylized inferences."
+    },
+    "complexity": {
+      "tier": "complex",
+      "scores": {
+        "silhouetteComplexity": 2,
+        "componentCount": 3,
+        "hierarchyDepth": 2,
+        "repetitionDensity": 2,
+        "materialLayerCount": 3,
+        "localDetailDensity": 2,
+        "occlusionRisk": 2,
+        "actionReadinessNeed": 2
+      },
+      "estimatedCounts": {
+        "macroComponents": 4,
+        "mesoComponents": 18,
+        "microFeatureGroups": 8,
+        "materialLayers": 6,
+        "repetitionSystems": 3
+      },
+      "reasoning": [
+        "The silhouette is dominated by a 2.5-head chibi proportion with a wide cat head, small torso, open arms, straight legs, and oversized boots.",
+        "Identity depends on independently modeled ears, face marks, bow, necklace, waist pearls, outfit, limbs, and boots rather than one flattened shell.",
+        "Fur, cloth, lacquer, eyes, nose, and pearls require distinct PBR responses and several repeated systems."
+      ]
+    },
+    "specDepthDecision": {
+      "requiredDepth": "complex",
+      "minimumComponentLevels": [
+        "macro",
+        "meso",
+        "micro"
+      ],
+      "needsRepetitionSystems": true,
+      "needsMaterialLocalOverrides": true,
+      "needsMultipleReviewViews": true,
+      "needsActionReadyHierarchy": true,
+      "rationale": "A convincing hand-rotatable hero character needs semantic body parts, actual depth from multiple angles, layered materials, and reusable pivots."
+    },
+    "unknownsToResolveBeforeImplementation": [
+      "The source does not reveal the exact rear garment seams or back-of-head detail; use a clean symmetric back with lower detail confidence.",
+      "The tail is not visible and will not be invented.",
+      "Fur is represented with shader-driven micro-normal and roughness breakup, not strand geometry."
+    ],
+    "detailInventory": {
+      "scanMethod": "component-zones",
+      "targetMinDetails": 10,
+      "note": "Every listed identity feature maps to procedural geometry or a material override.",
+      "details": [
+        {
+          "id": "d-bow-gloss",
+          "kind": "gloss",
+          "description": "Black three-lobed bow with strong lacquer highlights above the right eye.",
+          "region": "head upper-right",
+          "scale": "meso",
+          "affects": "clearcoat and low roughness",
+          "mapsTo": {
+            "type": "material.localOverrides",
+            "ref": "bow-lacquer"
+          },
+          "evidenceRef": "head-bow",
+          "confidence": 0.98
+        },
+        {
+          "id": "d-eye-gloss",
+          "kind": "gloss",
+          "description": "Two tall black glossy oval eyes with small catchlights.",
+          "region": "head center",
+          "scale": "meso",
+          "affects": "clearcoat and catchlight geometry",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "eyes.catchlights"
+          },
+          "evidenceRef": "face",
+          "confidence": 0.99
+        },
+        {
+          "id": "d-whiskers",
+          "kind": "linework",
+          "description": "Three short dark whisker strokes on each cheek.",
+          "region": "left and right cheek",
+          "scale": "micro",
+          "affects": "tube geometry",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "whiskers.tubes"
+          },
+          "evidenceRef": "face",
+          "confidence": 0.99
+        },
+        {
+          "id": "d-nose",
+          "kind": "gloss",
+          "description": "Small warm yellow oval nose protruding from the face.",
+          "region": "face center",
+          "scale": "micro",
+          "affects": "low-roughness ellipsoid geometry",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "nose.ellipsoid"
+          },
+          "evidenceRef": "face",
+          "confidence": 0.99
+        },
+        {
+          "id": "d-fur",
+          "kind": "contour",
+          "description": "Dense short warm tan plush fur with softer ear and cheek silhouettes.",
+          "region": "skin surfaces",
+          "scale": "micro",
+          "affects": "normal, roughness, sheen and rim response",
+          "mapsTo": {
+            "type": "material.localOverrides",
+            "ref": "fur-plush"
+          },
+          "evidenceRef": "head-body-limbs",
+          "confidence": 0.94
+        },
+        {
+          "id": "d-necklace",
+          "kind": "fastener",
+          "description": "Curved row of individual pale pearls around the neck.",
+          "region": "neckline",
+          "scale": "micro",
+          "affects": "instanced glossy beads",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "necklace.pearls"
+          },
+          "evidenceRef": "torso-upper",
+          "confidence": 0.98
+        },
+        {
+          "id": "d-waist-chain",
+          "kind": "fastener",
+          "description": "Horizontal row of pale pearls around the waist.",
+          "region": "torso waist",
+          "scale": "micro",
+          "affects": "instanced glossy beads",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "waist-chain.pearls"
+          },
+          "evidenceRef": "torso-lower",
+          "confidence": 0.98
+        },
+        {
+          "id": "d-outfit-seam",
+          "kind": "seam",
+          "description": "Black sleeveless one-piece garment conforms to the torso and shorts.",
+          "region": "torso and hips",
+          "scale": "meso",
+          "affects": "conforming shell and cloth roughness",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "outfit.shell"
+          },
+          "evidenceRef": "torso",
+          "confidence": 0.96
+        },
+        {
+          "id": "d-chest-badge",
+          "kind": "decal",
+          "description": "Small pale cat-face badge on the upper-right chest.",
+          "region": "right chest",
+          "scale": "micro",
+          "affects": "raised emblem geometry",
+          "mapsTo": {
+            "type": "component.localFeatures",
+            "ref": "badge.cat-emblem"
+          },
+          "evidenceRef": "torso-upper",
+          "confidence": 0.88
+        },
+        {
+          "id": "d-boots-gloss",
+          "kind": "gloss",
+          "description": "Tall near-black plum boots with bright vertical highlights and rounded toes.",
+          "region": "lower legs",
+          "scale": "meso",
+          "affects": "clearcoat, low roughness and rounded geometry",
+          "mapsTo": {
+            "type": "material.localOverrides",
+            "ref": "boot-lacquer"
+          },
+          "evidenceRef": "legs",
+          "confidence": 0.98
+        }
+      ]
+    },
+    "anatomy": {
+      "applies": true,
+      "styleHeads": 2.5,
+      "proportions": {
+        "headUnit": 0.4,
+        "torso": 0.56,
+        "legs": 0.94,
+        "shoulderWidth": 1.25,
+        "hipWidth": 0.66
+      },
+      "pose": {
+        "type": "symmetric open-arm neutral stance",
+        "jointAngles": {
+          "neck": [0, 0, 0],
+          "leftShoulder": [0, 0, -42],
+          "rightShoulder": [0, 0, 42],
+          "leftElbow": [0, 0, -12],
+          "rightElbow": [0, 0, 12],
+          "leftWrist": [0, 0, 4],
+          "rightWrist": [0, 0, -4],
+          "leftHip": [0, 0, -3],
+          "rightHip": [0, 0, 3],
+          "leftKnee": [0, 0, 0],
+          "rightKnee": [0, 0, 0],
+          "leftAnkle": [0, 0, 0],
+          "rightAnkle": [0, 0, 0]
+        }
+      },
+      "faceLandmarks": {
+        "eyeLine": 0.55,
+        "eyeSpacing": 0.43,
+        "noseBase": 0.67,
+        "mouthLine": 0.76,
+        "hairline": 0.08,
+        "earTop": 0.02,
+        "earBottom": 0.32
+      },
+      "features": [
+        "wide rounded head",
+        "triangular cat ears",
+        "tall oval eyes",
+        "small yellow nose",
+        "six cheek whiskers",
+        "three-lobed black bow",
+        "open rounded paws",
+        "oversized rounded boots"
+      ],
+      "confidence": 0.91,
+      "note": "Measurements are normalized from the admitted front cutout. Depth and back-side values are inferred symmetrically at lower confidence."
+    },
+    "sourceImage": "E:\\动捕跳舞\\public\\cat-cutout.png"
+  },
+  "qualityContract": {
+    "qualityBar": "complex",
+    "definitionOfDone": [
+      "The character remains recognizable as the reference cat at front, three-quarter, side, and rear three-quarter views.",
+      "Rotation reveals actual head, torso, limb, bow, ear, and boot volume with no planar silhouette collapse.",
+      "The black outfit, glossy bow and boots, pearl accessories, plush fur, face landmarks, and open-arm chibi proportions remain legible under neutral studio lighting.",
+      "Gesture control transforms the semantic root while materials, lighting, shadows, and subtle idle motion remain independent."
+    ],
+    "minimumSpecDepth": {
+      "macroComponents": 4,
+      "mesoComponents": 14,
+      "microFeatureGroups": 6,
+      "materialLayers": 6,
+      "repetitionSystems": 3,
+      "reviewViewpoints": 4
+    },
+    "featureGroups": [
+      {
+        "id": "chibi-silhouette",
+        "name": "2.5-head chibi silhouette and proportions",
+        "required": true,
+        "qualityCriteria": [
+          "Wide head, short torso, open arms, straight legs, and oversized boots match observed ratios.",
+          "Side and three-quarter views retain substantial head and body depth rather than collapsing."
+        ],
+        "evidenceRefs": ["full-object"],
+        "failureModes": [
+          "head becomes a sphere with no cat cheek width",
+          "side view collapses into a plane",
+          "limbs float away from the torso"
+        ]
+      },
+      {
+        "id": "cat-face",
+        "name": "Cat face landmark system",
+        "required": true,
+        "qualityCriteria": [
+          "Ears, oval eyes, nose, and three whiskers per cheek match normalized face landmarks.",
+          "Eyes carry clear catchlights and nose protrudes from the face plane."
+        ],
+        "evidenceRefs": ["face"],
+        "failureModes": [
+          "eyes or nose drift from the reference layout",
+          "whiskers are missing or float above the cheeks"
+        ]
+      },
+      {
+        "id": "fashion-system",
+        "name": "Outfit, bow, pearls, badge and boots",
+        "required": true,
+        "qualityCriteria": [
+          "Black garment conforms around the torso and hips.",
+          "Bow has three glossy volumes; necklace and waist chain use repeated pearl geometry.",
+          "Boots have rounded toe volume and plum-black clearcoat response."
+        ],
+        "evidenceRefs": ["head-bow", "torso", "legs"],
+        "failureModes": [
+          "accessories are painted into one material",
+          "pearls do not follow the neck or waist curvature",
+          "boots read as straight cylinders"
+        ]
+      },
+      {
+        "id": "plush-material",
+        "name": "Plush fur and tactile material separation",
+        "required": true,
+        "qualityCriteria": [
+          "Fur uses warm albedo variation, micro-normal breakup, high roughness and a soft rim/sheen.",
+          "Cloth remains matte while eyes, bow and boots carry localized clearcoat."
+        ],
+        "evidenceRefs": ["head-body-limbs", "torso", "legs"],
+        "failureModes": [
+          "all surfaces read as uniform plastic",
+          "fur normal detail aliases or visibly tiles",
+          "lacquer highlights overwhelm black albedo"
+        ]
+      }
+    ],
+    "visualDeltaChecks": [
+      "front silhouette and head-to-body proportion delta",
+      "three-quarter depth and attachment delta",
+      "side silhouette non-collapse and limb depth delta",
+      "face landmark and bow placement delta",
+      "fur/cloth/lacquer/pearl roughness response delta",
+      "rear three-quarter symmetry and inferred-surface plausibility"
+    ],
+    "antiShallowSpecRules": [
+      "Do not represent the character with a plane, stacked silhouette layers, or a single extruded cutout.",
+      "Do not merge independently transformable head, limbs, bow, and boots into one mesh.",
+      "Do not proceed if any visible limb lacks an embedded attachment contract.",
+      "Do not reuse albedo as roughness, normal, height, or ambient occlusion.",
+      "Do not approve material fidelity without neutral and grazing-light evidence.",
+      "Do not claim exact unseen-back fidelity from the single frontal image."
+    ]
+  },
+  "authoringInstruction": "Assessment completed from the admitted reference. Generate the character template, then replace generic parts and review targets with the observed cat systems."
+}

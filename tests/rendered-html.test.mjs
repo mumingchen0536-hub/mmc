@@ -100,13 +100,33 @@ test("includes local video, MediaPipe runtime and regeneration tooling", async (
     access(
       new URL("../components/easter-egg/CatReliefScene.tsx", import.meta.url),
     ),
+    access(
+      new URL(
+        "../components/easter-egg/createCatDimensionModel.ts",
+        import.meta.url,
+      ),
+    ),
+    access(new URL("../scripts/build_cat_dimension_spec.mjs", import.meta.url)),
+    access(
+      new URL(
+        "../docs/img2threejs/cat/object-sculpt-spec.json",
+        import.meta.url,
+      ),
+    ),
   ]);
 });
 
-test("renders the cat easter egg as a transparent WebGL relief", async () => {
-  const [sceneSource, experienceSource] = await Promise.all([
+test("renders the cat easter egg as a procedural volumetric img2threejs character", async () => {
+  const [sceneSource, modelSource, experienceSource, specSource] = await Promise.all([
     readFile(
       new URL("../components/easter-egg/CatReliefScene.tsx", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL(
+        "../components/easter-egg/createCatDimensionModel.ts",
+        import.meta.url,
+      ),
       "utf8",
     ),
     readFile(
@@ -116,12 +136,29 @@ test("renders the cat easter egg as a transparent WebGL relief", async () => {
       ),
       "utf8",
     ),
+    readFile(
+      new URL(
+        "../docs/img2threejs/cat/object-sculpt-spec.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
   ]);
 
   assert.match(sceneSource, /THREE\.WebGLRenderer/);
-  assert.match(sceneSource, /\/cat-cutout\.png/);
-  assert.match(sceneSource, /for \(let layer = 1; layer <= 11/);
-  assert.match(sceneSource, /ShaderMaterial/);
+  assert.match(sceneSource, /createCatDimensionModel/);
+  assert.match(sceneSource, /RoomEnvironment/);
+  assert.match(sceneSource, /shadowMap\.enabled = true/);
+  assert.match(modelSource, /CapsuleGeometry/);
+  assert.match(modelSource, /RoundedBoxGeometry/);
+  assert.match(modelSource, /InstancedMesh/);
+  assert.match(modelSource, /sculptRuntime/);
+  assert.match(modelSource, /method: "img2threejs"/);
   assert.match(experienceSource, /<CatReliefScene/);
+  assert.match(experienceSource, /\* 270/);
+  assert.match(experienceSource, /\* 330/);
   assert.doesNotMatch(experienceSource, /\/cat\.jpg/);
+  assert.doesNotMatch(sceneSource, /cat-cutout\.png/);
+  assert.equal(JSON.parse(specSource).schemaVersion, "2.1");
+  assert.equal(JSON.parse(specSource).componentTree.length, 28);
 });

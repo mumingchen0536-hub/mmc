@@ -79,8 +79,11 @@ MOVE SYNC 是一个面向线下互动活动、健身课程和体感游戏场景�
 ### 独立 3D 手势彩蛋
 
 - 使用 MediaPipe Hand Landmarker 识别单手或双手。
-- 使用 Three.js WebGL 渲染透明猫咪浮雕、轮廓厚度、动态光照、光环和粒子场。
-- 水平移动控制 Y 轴旋转，垂直移动控制 X 轴旋转。
+- 按 img2threejs 的 code-first 流程，将单张猫咪参考图重建为 28 个语义部件组成的程序化
+  三维角色；运行时不再把原图作为平面或浮雕显示。
+- 使用 Three.js WebGL 渲染真实头部、面颊、挤出耳朵、躯干、四肢、靴子、蝴蝶结、
+  珍珠和服装体积，并提供 PBR 材质、软阴影、环境光照、轮廓光、光环和粒子场。
+- 水平移动控制 Y 轴大角度环绕，垂直移动控制 X 轴旋转。
 - 双手距离或单手捏合控制缩放，手掌靠近镜头控制前后推进。
 - 摄像头不可用时自动提供鼠标和触摸控制。
 - 彩蛋按需加载，不增加主挑战首屏的 Three.js 执行开销。
@@ -94,7 +97,8 @@ MOVE SYNC 是一个面向线下互动活动、健身课程和体感游戏场景�
 | 构建与运行 | Vite 8、vinext、Cloudflare Workers | 本地开发、React Server Components 构建和边缘运行 |
 | 人体姿态识别 | `@mediapipe/tasks-vision` Pose Landmarker | 实时人体关键点识别和标准视频离线分析 |
 | 手部识别 | `@mediapipe/tasks-vision` Hand Landmarker | 3D 彩蛋的单手、双手关键点识别 |
-| 3D 渲染 | Three.js | WebGL 浮雕、轮廓厚度、动态光照和空间粒子 |
+| 3D 重建 | img2threejs 工作流 | 单图评估、语义部件拆解、程序化几何规范和分阶段视觉验收 |
+| 3D 渲染 | Three.js | 程序化实体几何、PBR 材质、阴影、环境光照和空间粒子 |
 | 页面动画 | GSAP、`@gsap/react` | 入场、转场、弹性边框和时间线动画 |
 | 数据动画 | Anime.js | 数字滚动、反馈脉冲和粒子效果 |
 | 视频分析 | Python、MediaPipe、OpenCV、NumPy | 从示范视频生成标准动作数据 |
@@ -104,6 +108,7 @@ MOVE SYNC 是一个面向线下互动活动、健身课程和体感游戏场景�
 核心技术文档：
 
 - [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js)
+- [img2threejs](https://github.com/hoainho/img2threejs)
 - [Three.js](https://threejs.org/docs/)
 - [GSAP](https://gsap.com/docs/v3/)
 - [Anime.js](https://animejs.com/documentation/)
@@ -378,6 +383,9 @@ npm run check
 | 单手拇指与食指捏合 | 单手模式缩放 |
 | 手掌靠近或远离镜头 | 前后推进和景深变化 |
 
+双手模式将角色 Y 轴旋转扩展到约 `±135°`；鼠标/触摸降级模式可达到约 `±165°`，
+因此可以直接观察侧面和推断生成的背面结构。
+
 ### 鼠标与触摸降级
 
 - 鼠标移动：旋转角色。
@@ -385,9 +393,13 @@ npm run check
 - 单指拖动：旋转角色。
 - 双指拉伸：缩放角色。
 
-当前猫咪是由单张透明图片生成的 WebGL 2.5D 浮雕，包含顶点位移、轮廓厚度和动态
-光照，但不是包含完整背面纹理的 360° 模型。若需要真正的全角度 3D 角色，可以将
-`CatReliefScene.tsx` 中的浮雕实现替换为 GLB/GLTF 模型加载器。
+当前猫咪不是图片平面或 2.5D 浮雕。`createCatDimensionModel.ts` 使用 Three.js
+实体几何重建头部、面颊、耳朵、身体、四肢、靴子、服装与饰品，并通过语义根节点
+接受手势变换。`public/cat-cutout.png` 只保留为重建参考和质量对照，不会被 3D 场景
+作为角色纹理加载。
+
+重建的评估、部件清单、PBR 证据、2.1 版对象规范、前视/后侧视验收截图和替换参考图
+流程位于 [`docs/img2threejs/cat/`](./docs/img2threejs/cat/)。
 
 ## 项目结构
 
@@ -402,7 +414,9 @@ npm run check
 │  │  └─ ChallengeApp.tsx            # 跟练主流程、摄像头和交互状态
 │  └─ easter-egg/
 │     ├─ GestureCatExperience.tsx     # 手势识别和输入映射
-│     └─ CatReliefScene.tsx           # Three.js WebGL 3D 浮雕场景
+│     ├─ CatReliefScene.tsx           # Three.js 光照、阴影和交互场景
+│     └─ createCatDimensionModel.ts   # 程序化实体猫咪及语义动作节点
+├─ docs/img2threejs/cat/              # 重建规范、材质证据和视觉验收记录
 ├─ lib/
 │  ├─ hands/runtime.ts               # Hand Landmarker 初始化
 │  └─ pose/
@@ -417,9 +431,11 @@ npm run check
 │  ├─ dance.mp4                      # 浏览器播放的示范视频
 │  ├─ data/dance.pose.json           # 可复用标准动作数据
 │  ├─ mediapipe/                     # 本地模型与 WASM
-│  ├─ cat-cutout.png                 # 3D 彩蛋透明角色纹理
+│  ├─ cat.jpg                         # 猫咪原始参考图
+│  ├─ cat-cutout.png                 # 重建参考与视觉对照，不参与运行时渲染
 │  └─ og.png                         # GitHub/社交分享预览图
 ├─ scripts/
+│  ├─ build_cat_dimension_spec.mjs   # 重建对象规范生成器
 │  ├─ extract_pose.py                # 标准视频离线分析脚本
 │  └─ requirements-pose.txt          # Python 可选依赖
 ├─ tests/
@@ -442,6 +458,7 @@ npm run check
 | `npm test` | 构建并运行全部自动化测试 |
 | `npm run check` | 依次运行 lint、类型检查、构建和测试 |
 | `npm run pose:extract` | 从根目录 `dance.mp4` 重新生成标准动作数据 |
+| `npm run cat3d:spec` | 根据评估数据重新生成猫咪 3D 对象规范 |
 
 ## 配置说明
 
@@ -495,8 +512,9 @@ npm run check
 - 标准动作 JSON 的结构和数值有效性。
 - 服务端可正确渲染挑战页面。
 - 刷新后示范视频缓存不会锁死开始按钮。
-- 必需视频、模型、WASM 和透明纹理存在。
-- 3D 彩蛋使用 WebGL 浮雕并按需加载。
+- 必需视频、模型、WASM 和角色参考图存在。
+- 3D 彩蛋使用 img2threejs 程序化实体模型、PBR 场景并按需加载。
+- 3D 对象规范包含 28 个语义部件，且场景不再加载透明图片平面。
 
 `.github/workflows/ci.yml` 会在每次推送和 Pull Request 时使用 Node.js 22 自动运行
 安装、静态检查、类型检查、构建和测试。
@@ -571,7 +589,9 @@ node --version
 - 浏览器设备性能会影响姿态推理帧率。
 - 严重遮挡时，多人检测可能只返回一个人体。
 - 当前积分只在结算页展示，没有连接账户、数据库或排行榜。
-- 3D 猫咪由单张图片生成 2.5D 浮雕，不是完整 360° 模型。
+- 3D 猫咪是可从正面、侧面和背面观察的实体程序化模型，但输入只有一张正面参考图，
+  因此背面结构与不可见细节是对称推断，而非摄影测量结果；细密绒毛也采用性能友好的
+  PBR 近似，不等同于离线渲染的逐根毛发。
 - 当前只包含单个示范动作关卡；多视频关卡需要增加关卡配置层。
 - 浏览器端评分适合互动娱乐，不应作为医疗、康复或专业运动评估工具。
 
@@ -597,6 +617,7 @@ node --version
 - `dance.mp4` 和 `public/dance.mp4`
 - `public/cat.jpg`
 - `public/cat-cutout.png`
+- `docs/img2threejs/cat/` 中由上述角色参考图派生的分析图、材质图和对比截图
 - `public/og.png` 中包含的项目视觉素材
 - `public/mediapipe/` 中的第三方模型和 WASM
 
