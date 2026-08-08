@@ -21,31 +21,54 @@ test("server-renders the motion challenge shell", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>MOVE SYNC｜跟练动作挑战<\/title>/i);
+  assert.match(html, /<title>MOVE SYNC｜双人跟练对战<\/title>/i);
   assert.match(html, /MOVE/);
   assert.match(html, /SYNC/);
-  assert.match(html, /开始挑战/);
+  assert.match(html, /开始对战/);
   assert.match(html, /教练示范/);
   assert.match(html, /我的画面/);
   assert.match(html, /particle-layer/);
+  assert.match(html, /双人实时比分/);
+  assert.match(html, /红队/);
+  assert.match(html, /蓝队/);
+  assert.doesNotMatch(html, /玩家 [12]/);
+  assert.match(html, /LEFT LANE/);
+  assert.match(html, /RIGHT LANE/);
   assert.match(html, /arena-atmosphere/);
   assert.match(html, /energy-bridge/);
-  assert.match(html, /orb-rotor/);
-  assert.match(html, /沉浸式动作挑战区域/);
+  assert.match(html, /versus-core-ring/);
+  assert.match(html, /沉浸式双人动作对战区域/);
   assert.match(html, /打开裸眼 3D 手势彩蛋/);
   assert.doesNotMatch(html, /class="topbar"|class="readiness-strip"/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
 
 test("recovers cached demo video readiness without locking the start button", async () => {
-  const source = await readFile(
-    new URL("../components/challenge/ChallengeApp.tsx", import.meta.url),
-    "utf8",
-  );
+  const [source, styles] = await Promise.all([
+    readFile(
+      new URL("../components/challenge/ChallengeApp.tsx", import.meta.url),
+      "utf8",
+    ),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  ]);
   assert.match(source, /readyState >= HTMLMediaElement\.HAVE_CURRENT_DATA/);
   assert.match(source, /waitForPlayableVideo\(demo\)/);
   assert.match(source, /disabled=\{!standardData\}/);
   assert.doesNotMatch(source, /disabled=\{!standardData \|\| !videoReady\}/);
+  assert.match(
+    styles,
+    /\.camera-surface canvas\s*\{[^}]*object-fit:\s*contain;/s,
+  );
+  assert.match(
+    styles,
+    /\.camera-surface video\s*\{[^}]*object-fit:\s*cover;/s,
+  );
+  assert.match(styles, /--team-red:\s*#ff4057;/);
+  assert.match(styles, /--team-blue:\s*#2f8cff;/);
+  assert.deepEqual(
+    [...styles.matchAll(/--split:\s*([^;]+);/g)].map((match) => match[1].trim()),
+    ["45%", "45%", "45%", "45%"],
+  );
 });
 
 test("ships valid reusable reference pose data", async () => {

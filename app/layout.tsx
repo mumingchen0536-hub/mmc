@@ -9,9 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("x-forwarded-proto") ??
     (host?.startsWith("localhost") ? "http" : "https");
   const origin = `${protocol}://${host ?? "localhost:3000"}`;
-  const title = "MOVE SYNC｜跟练动作挑战";
+  const title = "MOVE SYNC｜双人跟练对战";
   const description =
-    "跟随示范视频完成动作，通过 MediaPipe Pose 实时识别、评分并赢取活动积分。";
+    "两位玩家同时跟随示范视频完成动作，通过 MediaPipe Pose 分别实时评分并决出胜负。";
   const previewImage = `${origin}/og.png`;
 
   return {

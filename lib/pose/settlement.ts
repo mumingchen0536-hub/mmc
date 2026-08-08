@@ -1,6 +1,8 @@
 import { scoringConfig } from "./config";
 import type {
   ChallengeResult,
+  DuelResult,
+  PlayerSlot,
   ScoreSample,
   StageResult,
 } from "./types";
@@ -67,4 +69,31 @@ export function settleChallenge(
     stages,
     bestPart,
   };
+}
+
+export function settleDuelChallenge(
+  samples: Record<PlayerSlot, ScoreSample[]>,
+  durationMs: number,
+): DuelResult {
+  const players = {
+    left: settleChallenge(samples.left, durationMs),
+    right: settleChallenge(samples.right, durationMs),
+  };
+  const minimumCompletion = scoringConfig.points.minimumCompletionForPoints;
+  const leftEligible = players.left.completion >= minimumCompletion;
+  const rightEligible = players.right.completion >= minimumCompletion;
+  const winner = !leftEligible && !rightEligible
+    ? "incomplete"
+    : leftEligible !== rightEligible
+      ? leftEligible ? "left" : "right"
+      : players.left.finalScore === players.right.finalScore
+        ? "tie"
+        : players.left.finalScore > players.right.finalScore
+          ? "left"
+          : "right";
+  const margin = winner === "incomplete"
+    ? 0
+    : Math.abs(players.left.finalScore - players.right.finalScore);
+
+  return { players, winner, margin };
 }

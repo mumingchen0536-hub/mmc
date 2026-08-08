@@ -61,3 +61,10 @@ export interface ChallengeResult {
   bestPart: "arms" | "legs" | "torso";
 }
 
+export type PlayerSlot = "left" | "right";
+
+export interface DuelResult {
+  players: Record<PlayerSlot, ChallengeResult>;
+  winner: PlayerSlot | "tie" | "incomplete";
+  margin: number;
+}
