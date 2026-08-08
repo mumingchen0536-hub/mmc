@@ -6,8 +6,12 @@ import {
   interpolateReferenceFrame,
   normalizeLandmarks,
 } from "../lib/pose/geometry";
+import { assignPosesToPlayerSlots } from "../lib/pose/players";
 import { scorePose } from "../lib/pose/scoring";
-import { settleChallenge } from "../lib/pose/settlement";
+import {
+  settleChallenge,
+  settleDuelChallenge,
+} from "../lib/pose/settlement";
 import type {
   LandmarkTuple,
   PoseFrame,
@@ -134,6 +138,55 @@ test("settlement rewards a completed challenge and rejects empty attempts", () =
   const tooShort = settleChallenge(completed.slice(0, 80), durationMs);
   assert.ok(tooShort.completion < 50);
   assert.equal(tooShort.points, 0);
+});
+
+test("mirrored camera poses are assigned to stable left and right lanes", () => {
+  const source = referenceData.frames[40].l;
+  const screenLeftPlayer = source.map(
+    ([x, y, z, visibility]) => [x + 0.22, y, z, visibility] as LandmarkTuple,
+  );
+  const screenRightPlayer = source.map(
+    ([x, y, z, visibility]) => [x - 0.22, y, z, visibility] as LandmarkTuple,
+  );
+
+  const assigned = assignPosesToPlayerSlots([
+    screenRightPlayer,
+    screenLeftPlayer,
+  ]);
+  assert.equal(assigned.left, screenLeftPlayer);
+  assert.equal(assigned.right, screenRightPlayer);
+  assert.deepEqual(assignPosesToPlayerSlots([screenLeftPlayer]), {
+    left: screenLeftPlayer,
+  });
+  assert.deepEqual(assignPosesToPlayerSlots([screenRightPlayer]), {
+    right: screenRightPlayer,
+  });
+});
+
+test("duel settlement selects the higher scoring player and supports a draw", () => {
+  const durationMs = 16_500;
+  const left = Array.from({ length: 165 }, (_, index) =>
+    sampleFromScore(index * 100, 90),
+  );
+  const right = Array.from({ length: 165 }, (_, index) =>
+    sampleFromScore(index * 100, 75),
+  );
+  const duel = settleDuelChallenge({ left, right }, durationMs);
+  assert.equal(duel.winner, "left");
+  assert.equal(duel.players.left.finalScore, 92);
+  assert.equal(duel.players.right.finalScore, 80);
+  assert.equal(duel.margin, 12);
+
+  const draw = settleDuelChallenge({ left, right: left }, durationMs);
+  assert.equal(draw.winner, "tie");
+  assert.equal(draw.margin, 0);
+
+  const incomplete = settleDuelChallenge({
+    left: left.slice(0, 1),
+    right: [],
+  }, durationMs);
+  assert.equal(incomplete.winner, "incomplete");
+  assert.equal(incomplete.margin, 0);
 });
 
 test("generated reference data is structurally and numerically sane", () => {

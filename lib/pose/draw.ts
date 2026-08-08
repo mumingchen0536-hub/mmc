@@ -3,11 +3,15 @@
 import { POSE_CONNECTIONS } from "./geometry";
 import type { LandmarkTuple } from "./types";
 
-export function drawCameraPose(
+export interface CameraPoseOverlay {
+  landmarks: LandmarkTuple[];
+  accent: string;
+}
+
+export function drawCameraPoses(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
-  landmarks?: LandmarkTuple[],
-  accent = "#c7ff2f",
+  poses: CameraPoseOverlay[] = [],
 ) {
   const width = video.videoWidth || 640;
   const height = video.videoHeight || 480;
@@ -24,11 +28,11 @@ export function drawCameraPose(
   context.scale(-1, 1);
   context.drawImage(video, 0, 0, width, height);
 
-  if (landmarks) {
+  for (const { landmarks, accent } of poses) {
     context.lineCap = "round";
     context.lineJoin = "round";
-    context.shadowColor = "rgba(0, 0, 0, 0.65)";
-    context.shadowBlur = 8;
+    context.shadowColor = "rgba(0, 0, 0, 0.7)";
+    context.shadowBlur = 9;
     context.lineWidth = Math.max(4, width / 165);
     context.strokeStyle = accent;
 
@@ -62,4 +66,3 @@ export function drawCameraPose(
   }
   context.restore();
 }
-
